@@ -45,14 +45,14 @@ export default function ProjectsView({ projects }) {
   const handleOpenEdit = (project) => {
     setEditingProject(project);
     setFormData({
-      title: project.title,
+      title: project.title || '',
       category: project.category || 'Software',
       industry: project.industry || '',
       summary: project.summary || '',
       problem: project.problem || '',
       solution: project.solution || '',
-      featuresText: Array.isArray(project.features) ? project.features.join('\n') : '',
-      techStackText: Array.isArray(project.techStack) ? project.techStack.join(', ') : '',
+      featuresText: Array.isArray(project.features) ? project.features.join('\n') : (typeof project.features === 'string' ? project.features : ''),
+      techStackText: Array.isArray(project.techStack) ? project.techStack.join(', ') : (typeof project.techStack === 'string' ? project.techStack : ''),
       outcome: project.outcome || '',
       accentColor: project.accentColor || '#F25A19',
       badge: project.badge || 'Case Study'
@@ -62,33 +62,36 @@ export default function ProjectsView({ projects }) {
 
   const handleSave = (e) => {
     e.preventDefault();
-    const features = formData.featuresText
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const techStack = formData.techStackText
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    try {
+      const features = formData.featuresText
+        ? formData.featuresText.split('\n').map((s) => s.trim()).filter(Boolean)
+        : [];
+      const techStack = formData.techStackText
+        ? formData.techStackText.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
 
-    const projectPayload = {
-      id: editingProject ? editingProject.id : 'proj-' + Date.now(),
-      title: formData.title,
-      category: formData.category,
-      industry: formData.industry,
-      summary: formData.summary,
-      problem: formData.problem,
-      solution: formData.solution,
-      features,
-      techStack,
-      outcome: formData.outcome,
-      accentColor: formData.accentColor,
-      badge: formData.badge
-    };
+      const projectPayload = {
+        id: editingProject ? editingProject.id : 'proj-' + Date.now(),
+        title: formData.title || 'Untitled Case Study',
+        category: formData.category || 'Software',
+        industry: formData.industry || 'General Industry',
+        summary: formData.summary || '',
+        problem: formData.problem || '',
+        solution: formData.solution || '',
+        features: features.length > 0 ? features : ['Enterprise Architecture Solution'],
+        techStack: techStack.length > 0 ? techStack : ['React', 'Node.js'],
+        outcome: formData.outcome || '',
+        accentColor: formData.accentColor || '#F25A19',
+        badge: formData.badge || formData.category || 'Case Study'
+      };
 
-    adminStore.saveProject(projectPayload);
-    setIsCreating(false);
-    setEditingProject(null);
+      adminStore.saveProject(projectPayload);
+      setIsCreating(false);
+      setEditingProject(null);
+    } catch (err) {
+      console.error('Error saving project:', err);
+      alert('Error saving project: ' + err.message);
+    }
   };
 
   const handleDelete = (id) => {

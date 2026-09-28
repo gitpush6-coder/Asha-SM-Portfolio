@@ -13,10 +13,12 @@ import {
   ShieldCheck, 
   LogOut, 
   ArrowLeft,
-  Home
+  Home,
+  Loader
 } from 'lucide-react';
 import AashaLogo from '../AashaLogo';
 import { adminStore } from '../../utils/adminStore';
+import { loginAdmin, logoutAdmin, subscribeToAuthState, subscribeToLeads } from '../../firebaseStore';
 
 import DashboardView from './modules/DashboardView';
 import LeadsView from './modules/LeadsView';
@@ -27,21 +29,44 @@ import TestimonialsView from './modules/TestimonialsView';
 import CareersBlogSettingsView from './modules/CareersBlogSettingsView';
 
 export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTheme }) {
-  const [auth, setAuth] = useState(() => adminStore.getAuth());
-  const [username, setUsername] = useState('admin');
+  const [auth, setAuth] = useState({ isAuthenticated: false, user: null });
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
-  
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Firestore real-time leads
+  const [firestoreLeads, setFirestoreLeads] = useState([]);
+
   // Navigation tabs
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [, setStoreVersion] = useState(0);
 
-  // Subscribe to store updates
+  // Subscribe to Firebase Auth state
   useEffect(() => {
-    const handleUpdate = () => {
-      setStoreVersion((v) => v + 1);
-      setAuth(adminStore.getAuth());
-    };
+    const unsubscribeAuth = subscribeToAuthState((firebaseUser) => {
+      if (firebaseUser) {
+        const authData = { isAuthenticated: true, user: firebaseUser.email, loggedInAt: new Date().toISOString() };
+        adminStore.setAuth(authData);
+        setAuth(authData);
+      } else {
+        setAuth({ isAuthenticated: false, user: null });
+      }
+    });
+    return () => unsubscribeAuth();
+  }, []);
+
+  // Subscribe to Firestore leads (real-time)
+  useEffect(() => {
+    const unsubscribeLeads = subscribeToLeads((leads) => {
+      setFirestoreLeads(leads);
+    });
+    return () => unsubscribeLeads();
+  }, []);
+
+  // Subscribe to localStorage store updates
+  useEffect(() => {
+    const handleUpdate = () => setStoreVersion((v) => v + 1);
     window.addEventListener('aasha_store_update', handleUpdate);
     return () => window.removeEventListener('aasha_store_update', handleUpdate);
   }, []);
@@ -49,7 +74,8 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
   if (!isOpen) return null;
 
   // Retrieve current store data
-  const leads = adminStore.getLeads();
+  // Leads: prefer Firestore data, fallback to localStorage
+  const leads = firestoreLeads.length > 0 ? firestoreLeads : adminStore.getLeads();
   const projects = adminStore.getProjects();
   const services = adminStore.getServices();
   const faqs = adminStore.getFaqs();
@@ -61,30 +87,25 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
 
   const newLeadsCount = leads.filter(l => l.status === 'New').length;
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (username.trim() === 'admin' && (password === 'aasha2026' || password === 'admin' || password === '1234')) {
-      const authData = { isAuthenticated: true, user: 'Super Admin', loggedInAt: new Date().toISOString() };
-      adminStore.setAuth(authData);
-      adminStore.logAction('Admin Authenticated', 'Security', 'User logged in to Admin Console.');
-      setAuth(authData);
-      setLoginError('');
+    setLoginLoading(true);
+    setLoginError('');
+    const result = await loginAdmin(email, password);
+    setLoginLoading(false);
+    if (result.success) {
+      adminStore.logAction('Admin Authenticated', 'Security', `User ${email} logged in via Firebase Auth.`);
     } else {
-      setLoginError('Invalid credentials. (Hint: username is "admin" & password is "aasha2026")');
+      setLoginError(result.message);
     }
   };
 
-  const handleQuickLogin = () => {
-    const authData = { isAuthenticated: true, user: 'Super Admin', loggedInAt: new Date().toISOString() };
-    adminStore.setAuth(authData);
-    adminStore.logAction('Admin Authenticated (Quick)', 'Security', 'Quick demo login used.');
-    setAuth(authData);
-    setLoginError('');
-  };
-
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutAdmin();
     adminStore.logout();
     setAuth({ isAuthenticated: false, user: null });
+    setEmail('');
+    setPassword('');
   };
 
   const navGroups = [
@@ -190,13 +211,14 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
             <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'left' }}>
               <div>
                 <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '5px' }}>
-                  Username
+                  Email Address
                 </label>
                 <input
-                  type="text"
+                  type="email"
                   required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="admin@aashatech.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
                 />
               </div>
@@ -215,24 +237,22 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
                 />
               </div>
 
-              <button type="submit" className="btn btn-primary" style={{ marginTop: '6px', padding: '12px', fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                Unlock Admin Console <KeyRound size={16} />
+              <button 
+                type="submit" 
+                className="btn btn-primary" 
+                disabled={loginLoading}
+                style={{ marginTop: '6px', padding: '12px', fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: loginLoading ? 0.7 : 1 }}
+              >
+                {loginLoading ? (
+                  <><Loader size={16} style={{ animation: 'spin 1s linear infinite' }} /> Authenticating...</>
+                ) : (
+                  <>Unlock Admin Console <KeyRound size={16} /></>
+                )}
               </button>
-
-              <div style={{ textAlign: 'center', marginTop: '10px' }}>
-                <button
-                  type="button"
-                  onClick={handleQuickLogin}
-                  className="btn btn-sm btn-secondary"
-                  style={{ fontSize: '0.82rem', padding: '8px 14px', width: '100%', background: 'rgba(242, 90, 25, 0.1)', border: '1px dashed var(--brand-primary)', color: 'var(--brand-primary)', fontWeight: 600 }}
-                >
-                  ⚡ Quick Demo Login (One-Click)
-                </button>
-              </div>
             </form>
 
             <div style={{ marginTop: '22px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              Default credentials: <code>admin</code> / <code>aasha2026</code>
+              Secured by Firebase Authentication
             </div>
           </div>
         </div>

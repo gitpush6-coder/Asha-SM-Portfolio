@@ -58,7 +58,7 @@ export default function TechStackSection() {
   return (
     <section id="tech" className="section" style={{ backgroundColor: 'var(--bg-surface-elevated)' }}>
       <div className="container">
-        
+
         {/* Section Header */}
         <div className="section-header">
           <div className="section-badge">

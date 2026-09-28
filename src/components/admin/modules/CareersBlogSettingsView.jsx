@@ -95,7 +95,10 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
               transition: 'all 0.15s ease'
             }}
           >
-            {tab.icon} {tab.label}
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {tab.icon}
+              <span>{tab.label}</span>
+            </span>
           </button>
         ))}
       </div>

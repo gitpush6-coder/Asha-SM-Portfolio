@@ -38,7 +38,7 @@ export default function IndustriesSection({ onOpenContact }) {
   return (
     <section id="industries" className="section">
       <div className="container">
-        
+
         {/* Section Header */}
         <div className="section-header">
           <div className="section-badge">

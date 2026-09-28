@@ -63,9 +63,7 @@ export default function AboutSection({ onOpenContact }) {
         {/* ================================================================= */}
         <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: '32px', alignItems: 'center', marginBottom: '36px' }} className="about-grid">
           <div>
-            <div className="section-badge">
-              <span>05 • Who We Are</span>
-            </div>
+            
             <h2 style={{ marginBottom: '12px', lineHeight: 1.2, fontSize: 'clamp(1.7rem, 2.4vw + 0.6rem, 2.3rem)' }}>
               Engineering High-Trust <span className="text-gradient-orange">Software & Digital Solutions</span> For Growing Enterprises
             </h2>
@@ -97,7 +95,7 @@ export default function AboutSection({ onOpenContact }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {values.map((val, idx) => (
                 <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                  <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#F25A19', marginTop: '6px', flexShrink: 0 }} />
+                  <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#F25A19', margin: '6px 0 0 0', flexShrink: 0 }} />
                   <div>
                     <strong style={{ color: 'var(--text-primary)', fontSize: '0.88rem' }}>{val.name}: </strong>
                     <span style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>{val.desc}</span>
@@ -118,9 +116,7 @@ export default function AboutSection({ onOpenContact }) {
         {/* ================================================================= */}
         <div>
           <div className="section-header" style={{ marginBottom: '24px' }}>
-            <div className="section-badge">
-              <span>06 • Why Choose Us</span>
-            </div>
+
             <h2 className="section-title">
               Practical Differentiators That Set Us Apart
             </h2>

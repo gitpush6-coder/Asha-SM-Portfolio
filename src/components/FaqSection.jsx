@@ -36,7 +36,7 @@ export default function FaqSection({ onOpenContact, faqs = null }) {
   return (
     <section id="faq" className="section" style={{ backgroundColor: 'transparent' }}>
       <div className="container" style={{ maxWidth: '1180px' }}>
-        
+
         {/* Section Header */}
         <div className="section-header" style={{ marginBottom: '32px' }}>
           <div className="section-badge">

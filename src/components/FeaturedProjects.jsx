@@ -131,7 +131,7 @@ export default function FeaturedProjects({ onSelectProject, projects = null }) {
   return (
     <section id="projects" className="section">
       <div className="container">
-        
+
         {/* Section Header */}
         <div className="section-header">
           <div className="section-badge">
@@ -233,7 +233,7 @@ export default function FeaturedProjects({ onSelectProject, projects = null }) {
 
                   {/* Tech Stack Chips */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '14px' }}>
-                    {project.techStack.map((tech, i) => (
+                    {(project.techStack || []).map((tech, i) => (
                       <span
                         key={i}
                         style={{

@@ -73,7 +73,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, onStartProjec
             Key Engineered Capabilities & Modules
           </h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
-            {project.features.map((feat, idx) => (
+            {(project.features || []).map((feat, idx) => (
               <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--bg-surface-elevated)', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                 <CheckCircle2 size={16} color="#F25A19" style={{ flexShrink: 0 }} />
                 <span style={{ fontSize: '0.92rem', color: 'var(--text-primary)' }}>{feat}</span>
@@ -88,7 +88,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, onStartProjec
             <Code size={18} color="#F25A19" /> Technologies Leveraged
           </h4>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            {project.techStack.map((tech, idx) => (
+            {(project.techStack || []).map((tech, idx) => (
               <span
                 key={idx}
                 style={{

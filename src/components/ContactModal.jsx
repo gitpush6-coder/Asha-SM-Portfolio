@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, CheckCircle2, MessageSquare, Phone, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
 import { adminStore } from '../utils/adminStore';
+import { addLeadToFirestore } from '../firebaseStore';
 
 export default function ContactModal({ isOpen, onClose, preselectedService = '' }) {
   const [formData, setFormData] = useState({
@@ -32,7 +33,7 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '' 
     return newErrors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
@@ -40,8 +41,18 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '' 
       return;
     }
     setErrors({});
-    // Save to Admin CRM store
+    // Save to localStorage (backup)
     adminStore.saveLead(formData);
+    // Save to Firestore (primary)
+    try {
+      await addLeadToFirestore({
+        ...formData,
+        id: 'lead-' + Date.now(),
+        date: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error('Firestore save failed, localStorage backup used:', err);
+    }
     setSubmitted(true);
   };
 

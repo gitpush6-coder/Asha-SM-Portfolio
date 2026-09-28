@@ -42,7 +42,12 @@ export default function App() {
 
   const [theme, setTheme] = useState(() => {
     try {
-      return localStorage.getItem('aasha_theme') || 'dark';
+      const saved = localStorage.getItem('aasha_theme');
+      if (!saved || saved === 'light') {
+        localStorage.setItem('aasha_theme', 'dark');
+        return 'dark';
+      }
+      return saved;
     } catch {
       return 'dark';
     }
@@ -58,6 +63,11 @@ export default function App() {
       // Ignored
     }
   };
+
+  // Ensure theme is always set correctly
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
 
   const handleOpenContact = (serviceId = '') => {
     setSelectedServiceForContact(serviceId);
@@ -100,8 +110,6 @@ export default function App() {
         onSelectProject={handleSelectProject} 
       />
 
-      {/* 08 — PROCESS (7-Stage Delivery Flow) */}
-      <ProcessSection />
 
       {/* 09 — INDUSTRIES / SOLUTIONS */}
       <IndustriesSection onOpenContact={() => handleOpenContact('')} />

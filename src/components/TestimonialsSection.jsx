@@ -28,7 +28,7 @@ export default function TestimonialsSection({ testimonials = null }) {
   return (
     <section id="testimonials" className="section">
       <div className="container">
-        
+
         {/* Section Header */}
         <div className="section-header">
           <div className="section-badge">

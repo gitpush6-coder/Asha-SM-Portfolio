@@ -172,7 +172,7 @@ export default function Hero({ onOpenContact }) {
                     aasha-sm-technologies // solutions-hub
                   </span>
                 </div>
-                
+
                 {/* Live Indicator */}
                 <div
                   style={{
