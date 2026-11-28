@@ -41,9 +41,6 @@ export default function IndustriesSection({ onOpenContact }) {
 
         {/* Section Header */}
         <div className="section-header">
-          <div className="section-badge">
-            <span>09 • Industries & Solutions</span>
-          </div>
           <h2 className="section-title">
             Mapping Engineering Capabilities to <span className="text-gradient-orange">Real Business Domains</span>
           </h2>

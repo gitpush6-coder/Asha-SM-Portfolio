@@ -6,9 +6,11 @@ import {
   MessageSquare, 
   CheckCircle, 
   Trash2, 
-  X
+  X,
+  Edit3
 } from 'lucide-react';
 import { adminStore } from '../../../utils/adminStore';
+import { updateLeadInFirestore, deleteLeadFromFirestore, logActionToFirestore } from '../../../firebaseStore';
 
 export default function LeadsView({ leads }) {
   const [filterStatus, setFilterStatus] = useState('All');
@@ -19,6 +21,18 @@ export default function LeadsView({ leads }) {
   const [editStatus, setEditStatus] = useState('');
   const [editAssignee, setEditAssignee] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [showSuccessCard, setShowSuccessCard] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+
+  // Editable core fields
+  const [editName, setEditName] = useState('');
+  const [editCompany, setEditCompany] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editService, setEditService] = useState('');
+  const [editProjectType, setEditProjectType] = useState('');
+  const [editBudget, setEditBudget] = useState('');
+  const [editMessage, setEditMessage] = useState('');
 
   // Filter & Search
   const filteredLeads = leads.filter((l) => {
@@ -39,23 +53,53 @@ export default function LeadsView({ leads }) {
     setEditFollowUp(lead.followUpDate || '');
     setEditStatus(lead.status || 'New');
     setEditAssignee(lead.assignedTo || 'Lead Architect');
+    setEditName(lead.name || '');
+    setEditCompany(lead.company || '');
+    setEditEmail(lead.email || '');
+    setEditPhone(lead.phone || '');
+    setEditService(lead.service || '');
+    setEditProjectType(lead.projectType || '');
+    setEditBudget(lead.budget || '');
+    setEditMessage(lead.message || '');
+    setIsEditMode(false);
     setSaveSuccess(false);
   };
 
   const handleUpdateLead = () => {
     if (!selectedLead) return;
-    adminStore.updateLead(selectedLead.id, {
+    const updates = {
+      name: editName,
+      company: editCompany,
+      email: editEmail,
+      phone: editPhone,
+      service: editService,
+      projectType: editProjectType,
+      budget: editBudget,
+      message: editMessage,
       status: editStatus,
       notes: editNotes,
       followUpDate: editFollowUp,
       assignedTo: editAssignee
-    });
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2000);
+    };
+    // Write to Firestore (primary) + localStorage (fallback)
+    updateLeadInFirestore(selectedLead.id, updates)
+      .then(() => logActionToFirestore({ action: 'Lead Updated', module: 'Leads CRM', recordId: selectedLead.id, description: `Lead ${selectedLead.id} status: ${editStatus}` }))
+      .catch(console.error);
+    adminStore.updateLead(selectedLead.id, updates);
+    
+    setIsEditMode(false);
+    setShowSuccessCard(true);
+    setTimeout(() => {
+      setShowSuccessCard(false);
+      setSelectedLead(null);
+    }, 2500);
   };
 
   const handleDeleteLead = (id) => {
     if (window.confirm('Are you sure you want to delete this lead record?')) {
+      deleteLeadFromFirestore(id)
+        .then(() => logActionToFirestore({ action: 'Lead Deleted', module: 'Leads CRM', recordId: id, description: `Deleted lead record ${id}` }))
+        .catch(console.error);
       adminStore.deleteLead(id);
       setSelectedLead(null);
     }
@@ -217,9 +261,9 @@ export default function LeadsView({ leads }) {
                         openLeadDrawer(lead);
                       }}
                       className="btn btn-sm btn-secondary"
-                      style={{ fontSize: '0.75rem', padding: '4px 10px' }}
+                      style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
-                      View & Follow-up
+                      <Edit3 size={12} /> Edit & Follow-up
                     </button>
                   </td>
                 </tr>
@@ -241,53 +285,122 @@ export default function LeadsView({ leads }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px' }}>
               <div>
                 <span className="badge badge-brand" style={{ marginBottom: '6px' }}>Lead Specification #{selectedLead.id}</span>
-                <h3 style={{ fontSize: '1.3rem', color: 'var(--text-primary)', margin: '4px 0 0 0' }}>{selectedLead.name}</h3>
+                <h3 style={{ fontSize: '1.3rem', color: 'var(--text-primary)', margin: '4px 0 0 0' }}>{isEditMode ? editName : selectedLead.name}</h3>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                   {selectedLead.company ? `${selectedLead.company} • ` : ''}Submitted on {new Date(selectedLead.date).toLocaleString()}
                 </div>
               </div>
-              <button 
-                onClick={() => setSelectedLead(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
-              >
-                <X size={20} />
-              </button>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  onClick={() => setIsEditMode(!isEditMode)}
+                  className={`btn btn-sm ${isEditMode ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ padding: '5px 12px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '5px' }}
+                >
+                  <Edit3 size={13} /> {isEditMode ? 'Editing...' : 'Edit Lead'}
+                </button>
+                <button 
+                  onClick={() => setSelectedLead(null)}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </div>
+
+            {/* Editable Client Info (Edit Mode) */}
+            {isEditMode && (
+              <div style={{ background: 'var(--bg-surface)', padding: '16px', borderRadius: '10px', border: '1px solid rgba(242, 90, 25, 0.3)', marginBottom: '20px' }}>
+                <h4 style={{ fontSize: '0.88rem', color: 'var(--brand-primary)', marginBottom: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Edit3 size={14} /> Edit Client Information
+                </h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Client Name</label>
+                    <input type="text" value={editName} onChange={(e) => setEditName(e.target.value)}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Company / Org</label>
+                    <input type="text" value={editCompany} onChange={(e) => setEditCompany(e.target.value)} placeholder="Direct Client"
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Email</label>
+                    <input type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Phone</label>
+                    <input type="text" value={editPhone} onChange={(e) => setEditPhone(e.target.value)}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Service</label>
+                    <input type="text" value={editService} onChange={(e) => setEditService(e.target.value)}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Project Type</label>
+                    <input type="text" value={editProjectType} onChange={(e) => setEditProjectType(e.target.value)}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Budget</label>
+                    <select value={editBudget} onChange={(e) => setEditBudget(e.target.value)}
+                      style={{ width: '100%', padding: '7px', borderRadius: '6px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }}>
+                      <option value="Starter">Starter</option>
+                      <option value="Growth">Growth</option>
+                      <option value="Enterprise">Enterprise</option>
+                      <option value="Standard">Standard</option>
+                      <option value="Custom">Custom</option>
+                    </select>
+                  </div>
+                </div>
+                <div style={{ marginTop: '10px' }}>
+                  <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Client Message</label>
+                  <textarea rows={3} value={editMessage} onChange={(e) => setEditMessage(e.target.value)}
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem', resize: 'vertical' }} />
+                </div>
+              </div>
+            )}
 
             {/* Quick Action Buttons (Direct WhatsApp / Call / Email) */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '20px' }}>
               <button
                 onClick={() => {
-                  const num = getCleanPhone(selectedLead.phone);
-                  window.open(`https://wa.me/${num}?text=Hello%20${encodeURIComponent(selectedLead.name)},%20thank%20you%20for%20reaching%20out%20to%20AASHA-SM%20TECHNOLOGIES%20regarding%20your%20project.`, '_blank');
+                  const num = getCleanPhone(isEditMode ? editPhone : selectedLead.phone);
+                  const name = isEditMode ? editName : selectedLead.name;
+                  window.open(`https://wa.me/${num}?text=Hello%20${encodeURIComponent(name)},%20thank%20you%20for%20reaching%20out%20to%20AASHA-SM%20TECHNOLOGIES%20regarding%20your%20project.`, '_blank');
                 }}
                 className="btn btn-sm"
                 style={{ background: '#25D366', color: '#ffffff', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 600 }}
               >
-                <MessageSquare size={15} /> Message on WhatsApp ({selectedLead.phone})
+                <MessageSquare size={15} /> Message on WhatsApp ({isEditMode ? editPhone : selectedLead.phone})
               </button>
 
               <button
-                onClick={() => window.open(`mailto:${selectedLead.email}?subject=AASHA-SM%20Technologies%20Proposal`)}
+                onClick={() => window.open(`mailto:${isEditMode ? editEmail : selectedLead.email}?subject=AASHA-SM%20Technologies%20Proposal`)}
                 className="btn btn-sm btn-secondary"
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
               >
-                <Mail size={15} /> Send Email ({selectedLead.email})
+                <Mail size={15} /> Send Email ({isEditMode ? editEmail : selectedLead.email})
               </button>
             </div>
 
-            {/* Client Requirement Card */}
-            <div style={{ background: 'var(--bg-surface-elevated)', padding: '16px', borderRadius: '10px', border: '1px solid var(--border-subtle)', marginBottom: '20px' }}>
-              <h4 style={{ fontSize: '0.88rem', color: 'var(--text-primary)', marginBottom: '8px', fontWeight: 600 }}>Project Scope & Message</h4>
-              <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                "{selectedLead.message}"
-              </p>
-              <div style={{ display: 'flex', gap: '12px', marginTop: '12px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                <span><strong>Service:</strong> {selectedLead.service}</span>
-                <span><strong>Type:</strong> {selectedLead.projectType}</span>
-                <span><strong>Budget:</strong> {selectedLead.budget}</span>
+            {/* Client Requirement Card (View Mode) */}
+            {!isEditMode && (
+              <div style={{ background: 'var(--bg-surface-elevated)', padding: '16px', borderRadius: '10px', border: '1px solid var(--border-subtle)', marginBottom: '20px' }}>
+                <h4 style={{ fontSize: '0.88rem', color: 'var(--text-primary)', marginBottom: '8px', fontWeight: 600 }}>Project Scope & Message</h4>
+                <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+                  "{selectedLead.message}"
+                </p>
+                <div style={{ display: 'flex', gap: '12px', marginTop: '12px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  <span><strong>Service:</strong> {selectedLead.service}</span>
+                  <span><strong>Type:</strong> {selectedLead.projectType}</span>
+                  <span><strong>Budget:</strong> {selectedLead.budget}</span>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Follow-up & CRM Form */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
@@ -358,7 +471,7 @@ export default function LeadsView({ leads }) {
               </button>
 
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                {saveSuccess && (
+                {saveSuccess && !showSuccessCard && (
                   <span style={{ fontSize: '0.8rem', color: '#10B981', display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <CheckCircle size={14} /> Saved!
                   </span>
@@ -373,6 +486,36 @@ export default function LeadsView({ leads }) {
               </div>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* 5. Success Card Modal */}
+      {showSuccessCard && (
+        <div className="modal-backdrop" style={{ zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div 
+            className="modal-content" 
+            style={{ 
+              background: 'var(--bg-surface-elevated)',
+              padding: '40px', 
+              borderRadius: '16px', 
+              textAlign: 'center',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+              maxWidth: '400px',
+              width: '90%',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              animation: 'fadeIn 0.3s ease-out'
+            }}
+          >
+            <img 
+              src="/success-image.png" 
+              alt="Success Check" 
+              style={{ width: '180px', height: '180px', objectFit: 'contain', marginBottom: '24px' }} 
+            />
+            <h2 style={{ color: '#10B981', margin: '0 0 8px 0', fontSize: '1.4rem' }}>Saved Successfully!</h2>
+            <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.9rem' }}>The lead details have been updated.</p>
           </div>
         </div>
       )}

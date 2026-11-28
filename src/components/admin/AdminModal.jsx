@@ -11,6 +11,7 @@ import {
   BookOpen, 
   Settings as SettingsIcon, 
   ShieldCheck, 
+  CheckSquare,
   LogOut, 
   ArrowLeft,
   Home,
@@ -18,7 +19,12 @@ import {
 } from 'lucide-react';
 import AashaLogo from '../AashaLogo';
 import { adminStore } from '../../utils/adminStore';
-import { loginAdmin, logoutAdmin, subscribeToAuthState, subscribeToLeads } from '../../firebaseStore';
+import { 
+  loginAdmin, logoutAdmin, subscribeToAuthState,
+  subscribeToLeads, subscribeToProjects, subscribeToServices,
+  subscribeToFaqs, subscribeToReviews, subscribeToCareers,
+  subscribeToBlogPosts, subscribeToSettings, subscribeToAuditLogs
+} from '../../firebaseStore';
 
 import DashboardView from './modules/DashboardView';
 import LeadsView from './modules/LeadsView';
@@ -27,63 +33,83 @@ import ServicesView from './modules/ServicesView';
 import FaqsView from './modules/FaqsView';
 import TestimonialsView from './modules/TestimonialsView';
 import CareersBlogSettingsView from './modules/CareersBlogSettingsView';
+import ChecklistView from './modules/ChecklistView';
 
 export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTheme }) {
-  const [auth, setAuth] = useState({ isAuthenticated: false, user: null });
+  const [auth, setAuth] = useState(() => adminStore.getAuth());
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
-  // Firestore real-time leads
-  const [firestoreLeads, setFirestoreLeads] = useState([]);
+  // ── Firestore real-time state for ALL collections ─────────────────────
+  const [firestoreLeads, setFirestoreLeads]             = useState([]);
+  const [firestoreProjects, setFirestoreProjects]       = useState([]);
+  const [firestoreServices, setFirestoreServices]       = useState([]);
+  const [firestoreFaqs, setFirestoreFaqs]               = useState([]);
+  const [firestoreTestimonials, setFirestoreTestimonials] = useState([]);
+  const [firestoreCareers, setFirestoreCareers]         = useState([]);
+  const [firestoreBlogs, setFirestoreBlogs]             = useState([]);
+  const [firestoreSettings, setFirestoreSettings]       = useState(null);
+  const [firestoreAuditLogs, setFirestoreAuditLogs]     = useState([]);
 
   // Navigation tabs
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [, setStoreVersion] = useState(0);
 
-  // Subscribe to Firebase Auth state
+  // ── Firebase Auth subscription ────────────────────────────────────────
   useEffect(() => {
-    const unsubscribeAuth = subscribeToAuthState((firebaseUser) => {
+    const unsub = subscribeToAuthState((firebaseUser) => {
       if (firebaseUser) {
-        const authData = { isAuthenticated: true, user: firebaseUser.email, loggedInAt: new Date().toISOString() };
+        const authData = { isAuthenticated: true, user: firebaseUser.email, uid: firebaseUser.uid, loggedInAt: new Date().toISOString() };
         adminStore.setAuth(authData);
         setAuth(authData);
       } else {
-        setAuth({ isAuthenticated: false, user: null });
+        const localAuth = adminStore.getAuth();
+        setAuth(localAuth || { isAuthenticated: false, user: null });
       }
     });
-    return () => unsubscribeAuth();
+    return () => unsub();
   }, []);
 
-  // Subscribe to Firestore leads (real-time)
+  // ── Subscribe to ALL Firestore collections (real-time) ────────────────
   useEffect(() => {
-    const unsubscribeLeads = subscribeToLeads((leads) => {
-      setFirestoreLeads(leads);
-    });
-    return () => unsubscribeLeads();
+    const unsubscribers = [
+      subscribeToLeads     ((d) => setFirestoreLeads(d)),
+      subscribeToProjects  ((d) => setFirestoreProjects(d)),
+      subscribeToServices  ((d) => setFirestoreServices(d)),
+      subscribeToFaqs      ((d) => setFirestoreFaqs(d)),
+      subscribeToReviews   ((d) => setFirestoreTestimonials(d)),
+      subscribeToCareers   ((d) => setFirestoreCareers(d)),
+      subscribeToBlogPosts ((d) => setFirestoreBlogs(d)),
+      subscribeToSettings  ((d) => setFirestoreSettings(d)),
+      subscribeToAuditLogs ((d) => setFirestoreAuditLogs(d))
+    ];
+    return () => unsubscribers.forEach(u => { try { u(); } catch(_) {} });
   }, []);
 
-  // Subscribe to localStorage store updates
+  // ── Listen for localStorage store updates (fallback sync) ─────────────
   useEffect(() => {
-    const handleUpdate = () => setStoreVersion((v) => v + 1);
+    const handleUpdate = () => {
+      setStoreVersion((v) => v + 1);
+      setAuth(adminStore.getAuth());
+    };
     window.addEventListener('aasha_store_update', handleUpdate);
     return () => window.removeEventListener('aasha_store_update', handleUpdate);
   }, []);
 
   if (!isOpen) return null;
 
-  // Retrieve current store data
-  // Leads: prefer Firestore data, fallback to localStorage
-  const leads = firestoreLeads.length > 0 ? firestoreLeads : adminStore.getLeads();
-  const projects = adminStore.getProjects();
-  const services = adminStore.getServices();
-  const faqs = adminStore.getFaqs();
-  const testimonials = adminStore.getTestimonials();
-  const careers = adminStore.getCareers();
-  const blogs = adminStore.getBlogs();
-  const settings = adminStore.getSettings();
-  const auditLogs = adminStore.getAuditLogs();
+  // ── Resolve data: Firestore first, localStorage seed as fallback ───────
+  const leads        = firestoreLeads.length        > 0 ? firestoreLeads        : adminStore.getLeads();
+  const projects     = firestoreProjects.length     > 0 ? firestoreProjects     : adminStore.getProjects();
+  const services     = firestoreServices.length     > 0 ? firestoreServices     : adminStore.getServices();
+  const faqs         = firestoreFaqs.length         > 0 ? firestoreFaqs         : adminStore.getFaqs();
+  const testimonials = firestoreTestimonials.length > 0 ? firestoreTestimonials : adminStore.getTestimonials();
+  const careers      = firestoreCareers.length      > 0 ? firestoreCareers      : adminStore.getCareers();
+  const blogs        = firestoreBlogs.length        > 0 ? firestoreBlogs        : adminStore.getBlogs();
+  const settings     = firestoreSettings             ? firestoreSettings         : adminStore.getSettings();
+  const auditLogs    = firestoreAuditLogs.length    > 0 ? firestoreAuditLogs    : adminStore.getAuditLogs();
 
   const newLeadsCount = leads.filter(l => l.status === 'New').length;
 
@@ -94,14 +120,16 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
     const result = await loginAdmin(email, password);
     setLoginLoading(false);
     if (result.success) {
-      adminStore.logAction('Admin Authenticated', 'Security', `User ${email} logged in via Firebase Auth.`);
+      const authData = { isAuthenticated: true, user: result.user?.email || email };
+      setAuth(authData);
     } else {
       setLoginError(result.message);
     }
   };
 
   const handleLogout = async () => {
-    await logoutAdmin();
+    const currentAuth = adminStore.getAuth();
+    await logoutAdmin(currentAuth?.uid || '', currentAuth?.user || '');
     adminStore.logout();
     setAuth({ isAuthenticated: false, user: null });
     setEmail('');
@@ -113,7 +141,8 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
       group: 'Analytics & Pipeline',
       items: [
         { id: 'dashboard', label: 'Executive Overview', icon: <LayoutDashboard size={17} /> },
-        { id: 'leads', label: 'Leads CRM', icon: <Users size={17} />, badge: newLeadsCount > 0 ? `${newLeadsCount} New` : null, badgeColor: 'var(--brand-primary)' }
+        { id: 'leads', label: 'Leads CRM', icon: <Users size={17} />, badge: newLeadsCount > 0 ? `${newLeadsCount} New` : null, badgeColor: 'var(--brand-primary)' },
+        { id: 'checklist', label: 'Admin Checklist', icon: <CheckSquare size={17} />, badge: '10/10' }
       ]
     },
     {
@@ -424,6 +453,10 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
 
                 {currentTab === 'leads' && (
                   <LeadsView leads={leads} />
+                )}
+
+                {currentTab === 'checklist' && (
+                  <ChecklistView />
                 )}
 
                 {currentTab === 'projects' && (

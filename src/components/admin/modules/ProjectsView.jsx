@@ -6,37 +6,48 @@ import {
   X
 } from 'lucide-react';
 import { adminStore } from '../../../utils/adminStore';
+import { saveProjectToFirestore, deleteProjectFromFirestore, logActionToFirestore } from '../../../firebaseStore';
 
 export default function ProjectsView({ projects }) {
   const [editingProject, setEditingProject] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [activeCategory, setActiveCategory] = useState('All');
+  const ADMIN_CATEGORIES = ['All', 'Websites', 'Software', 'GMB', 'AI / Automation', 'Mobile Apps'];
+
   const [formData, setFormData] = useState({
     title: '',
-    category: 'Software',
+    category: 'GMB',
     industry: '',
+    liveUrl: '',
     summary: '',
     problem: '',
     solution: '',
     featuresText: '',
     techStackText: '',
     outcome: '',
-    accentColor: '#F25A19',
-    badge: 'Enterprise Software'
+    accentColor: '#10B981',
+    badge: 'GMB'
   });
 
   const handleOpenCreate = () => {
+    const isGmb = activeCategory === 'GMB';
     setFormData({
       title: '',
-      category: 'Software',
-      industry: '',
-      summary: '',
-      problem: '',
-      solution: '',
-      featuresText: 'High-availability architecture\nReal-time analytics dashboard\nAutomated reporting pipeline',
-      techStackText: 'React, Node.js, PostgreSQL, Docker',
-      outcome: 'Improved workflow efficiency and transparency.',
-      accentColor: '#F25A19',
-      badge: 'Featured Case Study'
+      category: activeCategory !== 'All' ? activeCategory : 'GMB',
+      industry: isGmb ? 'Healthcare / Retail / Local Services' : '',
+      liveUrl: '',
+      summary: isGmb ? 'Google Business Profile optimization and local Google Maps ranking campaign.' : '',
+      problem: isGmb ? 'Business was invisible on Google Maps for local high-intent search queries.' : '',
+      solution: isGmb ? 'Claimed and optimized GMB listing, added geotagged photos, and setup automated 5-star review collection.' : '',
+      featuresText: isGmb 
+        ? 'Ranked #1 on Google Maps 3-Pack\nAutomated 5-Star Review Generation Flow\nDirect Google Maps Call & Route Tracking\nLocal Citation Consistency across 30+ directories'
+        : 'High-availability architecture\nReal-time analytics dashboard\nAutomated reporting pipeline',
+      techStackText: isGmb 
+        ? 'Google Business Profile, Local SEO, Google Maps API, WhatsApp API'
+        : 'React, Node.js, PostgreSQL, Docker',
+      outcome: isGmb ? 'Surged local customer walk-ins and phone calls by 200%+.' : 'Improved workflow efficiency and transparency.',
+      accentColor: isGmb ? '#10B981' : '#F25A19',
+      badge: isGmb ? 'GMB' : (activeCategory !== 'All' ? activeCategory : 'Featured Case Study')
     });
     setEditingProject(null);
     setIsCreating(true);
@@ -46,16 +57,17 @@ export default function ProjectsView({ projects }) {
     setEditingProject(project);
     setFormData({
       title: project.title || '',
-      category: project.category || 'Software',
+      category: project.category || 'GMB',
       industry: project.industry || '',
+      liveUrl: project.liveUrl || '',
       summary: project.summary || '',
       problem: project.problem || '',
       solution: project.solution || '',
       featuresText: Array.isArray(project.features) ? project.features.join('\n') : (typeof project.features === 'string' ? project.features : ''),
       techStackText: Array.isArray(project.techStack) ? project.techStack.join(', ') : (typeof project.techStack === 'string' ? project.techStack : ''),
       outcome: project.outcome || '',
-      accentColor: project.accentColor || '#F25A19',
-      badge: project.badge || 'Case Study'
+      accentColor: project.accentColor || '#10B981',
+      badge: project.badge || 'GMB'
     });
     setIsCreating(true);
   };
@@ -73,18 +85,30 @@ export default function ProjectsView({ projects }) {
       const projectPayload = {
         id: editingProject ? editingProject.id : 'proj-' + Date.now(),
         title: formData.title || 'Untitled Case Study',
-        category: formData.category || 'Software',
+        category: formData.category || 'GMB',
         industry: formData.industry || 'General Industry',
+        liveUrl: formData.liveUrl || '',
         summary: formData.summary || '',
         problem: formData.problem || '',
         solution: formData.solution || '',
         features: features.length > 0 ? features : ['Enterprise Architecture Solution'],
         techStack: techStack.length > 0 ? techStack : ['React', 'Node.js'],
         outcome: formData.outcome || '',
-        accentColor: formData.accentColor || '#F25A19',
+        accentColor: formData.accentColor || '#10B981',
         badge: formData.badge || formData.category || 'Case Study'
       };
 
+      // Write to Firestore (primary) + localStorage (fallback)
+      saveProjectToFirestore(projectPayload)
+        .then((id) => {
+          logActionToFirestore({
+            action: editingProject ? 'Project Updated' : 'Project Created',
+            module: 'Projects',
+            recordId: id || projectPayload.id,
+            description: `${editingProject ? 'Updated' : 'Created'} project: ${projectPayload.title}`
+          });
+        })
+        .catch(console.error);
       adminStore.saveProject(projectPayload);
       setIsCreating(false);
       setEditingProject(null);
@@ -96,9 +120,16 @@ export default function ProjectsView({ projects }) {
 
   const handleDelete = (id) => {
     if (window.confirm('Delete this case study? It will be removed from the public website immediately.')) {
+      deleteProjectFromFirestore(id)
+        .then(() => logActionToFirestore({ action: 'Project Deleted', module: 'Projects', recordId: id, description: `Deleted project ${id}` }))
+        .catch(console.error);
       adminStore.deleteProject(id);
     }
   };
+
+  const filteredProjects = activeCategory === 'All'
+    ? projects
+    : projects.filter(p => p.category === activeCategory);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -119,13 +150,41 @@ export default function ProjectsView({ projects }) {
           className="btn btn-sm btn-primary"
           style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', padding: '8px 16px' }}
         >
-          <Plus size={16} /> Add New Case Study
+          <Plus size={16} /> Add New {activeCategory !== 'All' ? activeCategory : 'Case Study'}
         </button>
+      </div>
+
+      {/* Category Filter Tabs for Admin */}
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
+        {ADMIN_CATEGORIES.map((cat) => {
+          const count = cat === 'All' ? projects.length : projects.filter(p => p.category === cat).length;
+          const isActive = activeCategory === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setActiveCategory(cat)}
+              className="btn btn-sm"
+              style={{
+                fontSize: '0.78rem',
+                padding: '5px 14px',
+                borderRadius: '6px',
+                background: isActive ? 'var(--brand-primary)' : 'var(--bg-surface-elevated)',
+                color: isActive ? '#FFFFFF' : 'var(--text-secondary)',
+                border: `1px solid ${isActive ? 'var(--brand-primary)' : 'var(--border-subtle)'}`,
+                fontWeight: isActive ? 700 : 500,
+                cursor: 'pointer'
+              }}
+            >
+              {cat} ({count})
+            </button>
+          );
+        })}
       </div>
 
       {/* Projects Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
-        {projects.map((project) => (
+        {filteredProjects.map((project) => (
           <div
             key={project.id}
             className="card"
@@ -236,13 +295,23 @@ export default function ProjectsView({ projects }) {
                   </label>
                   <select
                     value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    onChange={(e) => {
+                      const cat = e.target.value;
+                      setFormData({ 
+                        ...formData, 
+                        category: cat,
+                        badge: cat === 'GMB' ? 'GMB' : cat === 'Websites' ? 'WEBSITES' : cat === 'Software' ? 'SOFTWARE' : formData.badge,
+                        accentColor: cat === 'GMB' ? '#10B981' : cat === 'Websites' ? '#0EA5E9' : cat === 'Software' ? '#F25A19' : formData.accentColor
+                      });
+                    }}
                     style={{ width: '100%', padding: '8px', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
                   >
+                    <option value="GMB">GMB (Google My Business)</option>
+                    <option value="Websites">Websites</option>
                     <option value="Software">Software</option>
-                    <option value="Web Apps">Web Apps</option>
                     <option value="Mobile Apps">Mobile Apps</option>
                     <option value="AI / Automation">AI / Automation</option>
+                    <option value="Web Apps">Web Apps</option>
                     <option value="UI/UX">UI/UX</option>
                   </select>
                 </div>
@@ -260,6 +329,19 @@ export default function ProjectsView({ projects }) {
                     style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                  {formData.category === 'GMB' ? 'Google Maps Link / Live Profile URL (Optional)' : 'Live Demo / Website URL (Optional)'}
+                </label>
+                <input
+                  type="url"
+                  value={formData.liveUrl}
+                  onChange={(e) => setFormData({ ...formData, liveUrl: e.target.value })}
+                  placeholder={formData.category === 'GMB' ? 'https://maps.google.com/?q=Business+Name' : 'https://client-website.com'}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
+                />
               </div>
 
               <div>

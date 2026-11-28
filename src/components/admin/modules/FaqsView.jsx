@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { HelpCircle, Plus, Edit3, Trash2, CheckCircle2, X } from 'lucide-react';
 import { adminStore } from '../../../utils/adminStore';
+import { saveFaqToFirestore, deleteFaqFromFirestore, logActionToFirestore } from '../../../firebaseStore';
 
 export default function FaqsView({ faqs }) {
   const [editingFaq, setEditingFaq] = useState(null);
@@ -36,19 +37,32 @@ export default function FaqsView({ faqs }) {
 
   const handleSave = (e) => {
     e.preventDefault();
-    adminStore.saveFaq({
+    const faqPayload = {
       id: editingFaq ? editingFaq.id : undefined,
-      q: formData.q,
-      a: formData.a,
+      question: formData.q,
+      answer: formData.a,
       category: formData.category,
-      published: formData.published
-    });
+      status: formData.published ? 'Active' : 'Draft'
+    };
+    // Write to Firestore (primary) + localStorage (fallback)
+    saveFaqToFirestore(faqPayload)
+      .then((id) => logActionToFirestore({
+        action: editingFaq ? 'FAQ Updated' : 'FAQ Created',
+        module: 'FAQs',
+        recordId: id || faqPayload.id || '',
+        description: `${editingFaq ? 'Updated' : 'Created'} FAQ: "${formData.q.slice(0, 40)}..."`
+      }))
+      .catch(console.error);
+    adminStore.saveFaq({ q: formData.q, a: formData.a, category: formData.category, published: formData.published, id: editingFaq?.id });
     setIsCreating(false);
     setEditingFaq(null);
   };
 
   const handleDelete = (id) => {
     if (window.confirm('Delete this FAQ entry?')) {
+      deleteFaqFromFirestore(id)
+        .then(() => logActionToFirestore({ action: 'FAQ Deleted', module: 'FAQs', recordId: id, description: `Deleted FAQ ${id}` }))
+        .catch(console.error);
       adminStore.deleteFaq(id);
     }
   };

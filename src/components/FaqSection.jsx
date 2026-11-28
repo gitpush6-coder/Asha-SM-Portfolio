@@ -39,9 +39,6 @@ export default function FaqSection({ onOpenContact, faqs = null }) {
 
         {/* Section Header */}
         <div className="section-header" style={{ marginBottom: '32px' }}>
-          <div className="section-badge">
-            <span>12 • Frequently Asked Questions</span>
-          </div>
           <h2 className="section-title">
             Answers to Common <span className="text-gradient-orange">Pre-Sale & Technical Queries</span>
           </h2>

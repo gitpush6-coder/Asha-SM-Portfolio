@@ -19,6 +19,7 @@ import ServiceDetailModal from './components/ServiceDetailModal';
 import CaseStudyModal from './components/CaseStudyModal';
 import AdminModal from './components/admin/AdminModal';
 import { adminStore } from './utils/adminStore';
+import { subscribeToSettings } from './firebaseStore';
 
 export default function App() {
   const [contactModalOpen, setContactModalOpen] = useState(false);
@@ -27,18 +28,24 @@ export default function App() {
   const [activeProjectModal, setActiveProjectModal] = useState(null);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [, setStoreVersion] = useState(0);
+  const [firestoreSettings, setFirestoreSettings] = useState(null);
 
-  // Subscribe to live adminStore updates
+  // Subscribe to live adminStore and Firestore settings updates
   useEffect(() => {
     const handleUpdate = () => setStoreVersion((v) => v + 1);
     window.addEventListener('aasha_store_update', handleUpdate);
-    return () => window.removeEventListener('aasha_store_update', handleUpdate);
+    const unsubSettings = subscribeToSettings((s) => setFirestoreSettings(s));
+    return () => {
+      window.removeEventListener('aasha_store_update', handleUpdate);
+      try { unsubSettings(); } catch (_) {}
+    };
   }, []);
 
   const projects = adminStore.getProjects();
   const services = adminStore.getServices();
   const faqs = adminStore.getFaqs();
   const testimonials = adminStore.getTestimonials();
+  const settings = firestoreSettings || adminStore.getSettings();
 
   const [theme, setTheme] = useState(() => {
     try {
@@ -134,6 +141,7 @@ export default function App() {
         onOpenContact={handleOpenContact}
         onOpenAdmin={() => setAdminModalOpen(true)}
         theme={theme}
+        settings={settings}
       />
 
       {/* ================================================================= */}
@@ -145,6 +153,7 @@ export default function App() {
         isOpen={contactModalOpen}
         onClose={() => setContactModalOpen(false)}
         preselectedService={selectedServiceForContact}
+        settings={settings}
       />
 
       {/* Service Detail Modal */}

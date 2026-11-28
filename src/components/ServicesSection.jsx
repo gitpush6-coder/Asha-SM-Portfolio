@@ -12,12 +12,47 @@ import {
   ExternalLink
 } from 'lucide-react';
 
+const ICON_MAP = {
+  'website-development': Globe,
+  'custom-software': Layers,
+  'mobile-applications': Smartphone,
+  'ai-automation': Bot,
+  'whatsapp-api': MessageSquareCode,
+  'payment-integration': CreditCard,
+  'ui-ux-design': Palette,
+  'qa-testing': CheckCheck,
+  'Globe': Globe,
+  'Layers': Layers,
+  'Smartphone': Smartphone,
+  'Bot': Bot,
+  'MessageSquareCode': MessageSquareCode,
+  'CreditCard': CreditCard,
+  'Palette': Palette,
+  'CheckCheck': CheckCheck,
+};
+
+export function renderServiceIcon(icon, serviceId, size = 28, color = "#F25A19") {
+  if (React.isValidElement(icon)) {
+    return icon;
+  }
+  let IconComponent = null;
+  if (typeof icon === 'string' && ICON_MAP[icon]) {
+    IconComponent = ICON_MAP[icon];
+  } else if (serviceId && ICON_MAP[serviceId]) {
+    IconComponent = ICON_MAP[serviceId];
+  }
+  if (!IconComponent) {
+    IconComponent = Globe;
+  }
+  return <IconComponent size={size} color={color} />;
+}
+
 export const SERVICES_DATA = [
   {
     id: 'website-development',
     title: 'Website Development',
     ctaText: 'Build My Website',
-    icon: <Globe size={28} color="#F25A19" />,
+    icon: 'Globe',
     summary: 'High-performance business websites, landing pages, SEO-ready architecture, responsive UI, performance optimization, and global cloud deployment.',
     capabilities: [
       'Responsive Web Architecture',
@@ -35,7 +70,7 @@ export const SERVICES_DATA = [
     id: 'custom-software',
     title: 'Custom Software',
     ctaText: 'Discuss Software',
-    icon: <Layers size={28} color="#F25A19" />,
+    icon: 'Layers',
     summary: 'Tailored CRM, HRM, ERP systems, executive dashboards, workflow automation, granular user role permissions, and seamless third-party integrations.',
     capabilities: [
       'Custom CRM & Lead Tracking',
@@ -53,7 +88,7 @@ export const SERVICES_DATA = [
     id: 'mobile-applications',
     title: 'Mobile Applications',
     ctaText: 'Build an App',
-    icon: <Smartphone size={28} color="#F25A19" />,
+    icon: 'Smartphone',
     summary: 'Native and cross-platform Android and iOS applications with fluid 60fps user experience, robust API integration, push notifications, and app store deployment.',
     capabilities: [
       'Android & iOS Cross-Platform Apps',
@@ -71,7 +106,7 @@ export const SERVICES_DATA = [
     id: 'ai-automation',
     title: 'AI & Automation',
     ctaText: 'Explore Automation',
-    icon: <Bot size={28} color="#F25A19" />,
+    icon: 'Bot',
     summary: 'Custom AI assistants, automated workflow orchestration, intelligent document processing, smart customer support chatbots, and business productivity enhancements.',
     capabilities: [
       'Bespoke AI Conversational Assistants',
@@ -89,7 +124,7 @@ export const SERVICES_DATA = [
     id: 'whatsapp-api',
     title: 'WhatsApp & API Integration',
     ctaText: 'Automate My Business',
-    icon: <MessageSquareCode size={28} color="#F25A19" />,
+    icon: 'MessageSquareCode',
     summary: 'Official WhatsApp Business API integration, automated customer notifications, conversational lead capture workflows, and bespoke middleware messaging solutions.',
     capabilities: [
       'Official WhatsApp Cloud API Setup',
@@ -107,7 +142,7 @@ export const SERVICES_DATA = [
     id: 'payment-integration',
     title: 'Payment Integration',
     ctaText: 'Discuss Payments',
-    icon: <CreditCard size={28} color="#F25A19" />,
+    icon: 'CreditCard',
     summary: 'Secure payment gateway integrations, frictionless checkout experiences, automated webhooks, subscription billing, and real-time transaction reconciliation.',
     capabilities: [
       'Payment Gateway Setup & Verification',
@@ -125,7 +160,7 @@ export const SERVICES_DATA = [
     id: 'ui-ux-design',
     title: 'UI/UX Design',
     ctaText: 'Improve My Product',
-    icon: <Palette size={28} color="#F25A19" />,
+    icon: 'Palette',
     summary: 'User-centered wireframing, high-fidelity responsive interfaces, scalable design systems, UX audits, and usability enhancements that drive conversions.',
     capabilities: [
       'Interactive Clickable Prototypes',
@@ -143,7 +178,7 @@ export const SERVICES_DATA = [
     id: 'qa-testing',
     title: 'QA & Testing',
     ctaText: 'Request QA Support',
-    icon: <CheckCheck size={28} color="#F25A19" />,
+    icon: 'CheckCheck',
     summary: 'Comprehensive software quality validation, functional testing, regression suites, API performance tests, cross-device responsive checks, and pre-release audits.',
     capabilities: [
       'Functional & Regression Testing',
@@ -210,7 +245,7 @@ export default function ServicesSection({ onSelectService, onOpenContact, servic
                       justifyContent: 'center'
                     }}
                   >
-                    {service.icon}
+                    {renderServiceIcon(service.icon, service.id, 24, '#F25A19')}
                   </div>
                   <span className="badge badge-subtle" style={{ fontSize: '10px', padding: '3px 8px' }}>
                     Dedicated Detail
@@ -261,3 +296,4 @@ export default function ServicesSection({ onSelectService, onOpenContact, servic
     </section>
   );
 }
+

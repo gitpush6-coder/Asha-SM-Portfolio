@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Quote, Plus, Edit3, Trash2, Star, X } from 'lucide-react';
 import { adminStore } from '../../../utils/adminStore';
+import { saveReviewToFirestore, deleteReviewFromFirestore, logActionToFirestore } from '../../../firebaseStore';
 
 export default function TestimonialsView({ testimonials }) {
   const [editingTestimonial, setEditingTestimonial] = useState(null);
@@ -42,6 +43,25 @@ export default function TestimonialsView({ testimonials }) {
 
   const handleSave = (e) => {
     e.preventDefault();
+    const reviewPayload = {
+      id: editingTestimonial ? editingTestimonial.id : undefined,
+      clientName: formData.author,
+      company: formData.company,
+      rating: Number(formData.rating),
+      review: formData.quote,
+      projectId: '',
+      status: 'Published',
+      featured: formData.visible
+    };
+    // Write to Firestore (primary) + localStorage (fallback)
+    saveReviewToFirestore(reviewPayload)
+      .then((id) => logActionToFirestore({
+        action: editingTestimonial ? 'Review Updated' : 'Review Added',
+        module: 'Client Reviews',
+        recordId: id || reviewPayload.id || '',
+        description: `${editingTestimonial ? 'Updated' : 'Added'} review by ${reviewPayload.clientName}`
+      }))
+      .catch(console.error);
     adminStore.saveTestimonial({
       id: editingTestimonial ? editingTestimonial.id : undefined,
       quote: formData.quote,
@@ -57,6 +77,9 @@ export default function TestimonialsView({ testimonials }) {
 
   const handleDelete = (id) => {
     if (window.confirm('Delete this client testimonial?')) {
+      deleteReviewFromFirestore(id)
+        .then(() => logActionToFirestore({ action: 'Review Deleted', module: 'Client Reviews', recordId: id, description: `Deleted review ${id}` }))
+        .catch(console.error);
       adminStore.deleteTestimonial(id);
     }
   };

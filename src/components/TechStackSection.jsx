@@ -61,9 +61,6 @@ export default function TechStackSection() {
 
         {/* Section Header */}
         <div className="section-header">
-          <div className="section-badge">
-            <span>10 • Technology Stack</span>
-          </div>
           <h2 className="section-title">
             Engineered With Modern, <span className="text-gradient-orange">Scalable Technologies</span>
           </h2>

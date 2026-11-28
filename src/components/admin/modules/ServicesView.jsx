@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Edit3, X } from 'lucide-react';
+import { Edit3, Trash2, X } from 'lucide-react';
 import { adminStore } from '../../../utils/adminStore';
+import { saveServiceToFirestore, deleteServiceFromFirestore, logActionToFirestore } from '../../../firebaseStore';
 
 export default function ServicesView({ services }) {
   const [editingService, setEditingService] = useState(null);
@@ -25,6 +26,22 @@ export default function ServicesView({ services }) {
     });
   };
 
+  const handleDeleteService = (svc) => {
+    if (window.confirm(`Are you sure you want to delete the service "${svc.title}"?`)) {
+      deleteServiceFromFirestore(svc.id)
+        .then(() => {
+          logActionToFirestore({
+            action: 'Service Deleted',
+            module: 'Services',
+            recordId: svc.id,
+            description: `Deleted service offering: ${svc.title}`
+          });
+        })
+        .catch(console.error);
+      adminStore.deleteService(svc.id);
+    }
+  };
+
   const handleSave = (e) => {
     e.preventDefault();
     if (!editingService) return;
@@ -34,7 +51,7 @@ export default function ServicesView({ services }) {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    adminStore.updateService({
+    const updatedService = {
       ...editingService,
       title: formData.title,
       ctaText: formData.ctaText,
@@ -42,7 +59,20 @@ export default function ServicesView({ services }) {
       deliverables: formData.deliverables,
       useCases: formData.useCases,
       capabilities
-    });
+    };
+
+    // Write to Firestore (primary) + localStorage (fallback)
+    saveServiceToFirestore(updatedService)
+      .then((id) => {
+        logActionToFirestore({
+          action: 'Service Updated',
+          module: 'Services',
+          recordId: id || updatedService.id,
+          description: `Updated service: ${updatedService.title}`
+        });
+      })
+      .catch(console.error);
+    adminStore.updateService(updatedService);
 
     setEditingService(null);
   };
@@ -55,7 +85,7 @@ export default function ServicesView({ services }) {
           Enterprise Services & Capabilities Manager
         </h2>
         <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
-          Configure the 8 core engineering service offerings and detail specifications.
+          Configure, edit, and delete engineering service offerings and detail specifications.
         </p>
       </div>
 
@@ -101,7 +131,28 @@ export default function ServicesView({ services }) {
               </div>
             </div>
 
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <button
+                onClick={() => handleDeleteService(svc)}
+                style={{
+                  background: 'rgba(239, 68, 68, 0.1)',
+                  border: '1px solid rgba(239, 68, 68, 0.25)',
+                  color: '#EF4444',
+                  borderRadius: '6px',
+                  padding: '4px 10px',
+                  fontSize: '0.78rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  transition: 'all 0.15s ease'
+                }}
+                title="Delete Service"
+              >
+                <Trash2 size={13} /> Delete Service
+              </button>
+
               <button
                 onClick={() => handleOpenEdit(svc)}
                 className="btn btn-sm btn-secondary"

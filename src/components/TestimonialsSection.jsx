@@ -31,9 +31,6 @@ export default function TestimonialsSection({ testimonials = null }) {
 
         {/* Section Header */}
         <div className="section-header">
-          <div className="section-badge">
-            <span>11 • Client Proof & Trust</span>
-          </div>
           <h2 className="section-title">
             Trusted by Business Leaders Across <span className="text-gradient-orange">High-Growth Verticals</span>
           </h2>

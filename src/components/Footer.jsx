@@ -2,11 +2,15 @@ import React, { useState, useRef } from 'react';
 import AashaLogo from './AashaLogo';
 import { Mail, Phone, MapPin, ArrowUp, Lock } from 'lucide-react';
 
-export default function Footer({ onOpenContact, onSelectService, onOpenAdmin, theme = 'dark' }) {
+export default function Footer({ onOpenContact, onSelectService, onOpenAdmin, theme = 'dark', settings }) {
   const [clickCount, setClickCount] = useState(0);
   const [showClickBadge, setShowClickBadge] = useState(false);
   const timerRef = useRef(null);
 
+  const displayEmail = 'hr.smtechsolution@gmail.com';
+  const displayPhone = '+91 84462 18623';
+  const displayAddress = 
+    'Madhvendu Apartments, 14 Tapobhumi Society, Dattawadi, Pune, Maharashtra 411030';
   const handleLogoClick = () => {
     const nextCount = clickCount + 1;
     setClickCount(nextCount);
@@ -73,12 +77,12 @@ export default function Footer({ onOpenContact, onSelectService, onOpenAdmin, th
         >
           {/* Col 1: Brand & Summary */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div 
+            <div
               onClick={handleLogoClick}
               title="AASHA-SM TECHNOLOGIES"
-              style={{ 
-                cursor: 'pointer', 
-                position: 'relative', 
+              style={{
+                cursor: 'pointer',
+                position: 'relative',
                 display: 'inline-block',
                 width: 'fit-content',
                 userSelect: 'none',
@@ -188,22 +192,22 @@ export default function Footer({ onOpenContact, onSelectService, onOpenAdmin, th
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Mail size={13} color="var(--brand-primary)" style={{ flexShrink: 0 }} />
-                <a href="mailto:contact@aashasm.com" style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
-                  contact@aashasm.com
+                <a href={`mailto:${displayEmail}`} style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
+                  {displayEmail}
                 </a>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Phone size={13} color="var(--brand-primary)" style={{ flexShrink: 0 }} />
-                <a href="tel:+919999999999" style={{ fontSize: '0.80rem', color: 'var(--text-secondary)' }}>
-                  +91 99999 99999
+                <a href={`tel:${displayPhone.replace(/[^0-9+]/g, '')}`} style={{ fontSize: '0.80rem', color: 'var(--text-secondary)' }}>
+                  {displayPhone}
                 </a>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
                 <MapPin size={13} color="var(--brand-primary)" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <span style={{ fontSize: '0.80rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  AASHA-SM TECHNOLOGIES PVT LTD, India
+                  {displayAddress}
                 </span>
               </div>
             </div>

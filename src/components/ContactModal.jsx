@@ -3,7 +3,8 @@ import { X, CheckCircle2, MessageSquare, Phone, Mail, ArrowRight, ShieldCheck } 
 import { adminStore } from '../utils/adminStore';
 import { addLeadToFirestore } from '../firebaseStore';
 
-export default function ContactModal({ isOpen, onClose, preselectedService = '' }) {
+export default function ContactModal({ isOpen, onClose, preselectedService = '', settings }) {
+  const waNumber = (settings?.whatsapp || settings?.phone || '8484953288').replace(/[^0-9]/g, '');
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
@@ -309,7 +310,7 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '' 
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: '14px', flexWrap: 'wrap' }}>
               <a
-                href={`https://wa.me/919999999999?text=Hello%20AASHA-SM%20Technologies,%20I%20just%20submitted%20an%20inquiry%20for%20${encodeURIComponent(formData.service)}.`}
+                href={`https://wa.me/${waNumber}?text=Hello%20AASHA-SM%20Technologies,%20I%20just%20submitted%20an%20inquiry%20for%20${encodeURIComponent(formData.service)}.`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-md btn-whatsapp"
