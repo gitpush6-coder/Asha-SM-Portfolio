@@ -6,6 +6,8 @@ import { saveFaqToFirestore, deleteFaqFromFirestore, logActionToFirestore } from
 export default function FaqsView({ faqs }) {
   const [editingFaq, setEditingFaq] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [formData, setFormData] = useState({
     q: '',
     a: '',
@@ -21,6 +23,7 @@ export default function FaqsView({ faqs }) {
       published: true
     });
     setEditingFaq(null);
+    setActionError('');
     setIsCreating(true);
   };
 
@@ -32,38 +35,57 @@ export default function FaqsView({ faqs }) {
       category: faq.category || 'General',
       published: faq.published ?? true
     });
+    setActionError('');
     setIsCreating(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const faqPayload = {
       id: editingFaq ? editingFaq.id : undefined,
       question: formData.q,
       answer: formData.a,
       category: formData.category,
-      status: formData.published ? 'Active' : 'Draft'
+      status: formData.published ? 'Active' : 'Draft',
+      ...(editingFaq?.order !== undefined ? { order: editingFaq.order } : {})
     };
-    // Write to Firestore (primary) + localStorage (fallback)
-    saveFaqToFirestore(faqPayload)
-      .then((id) => logActionToFirestore({
+
+    setSaving(true);
+    setActionError('');
+    try {
+      const savedId = await saveFaqToFirestore(faqPayload);
+      logActionToFirestore({
         action: editingFaq ? 'FAQ Updated' : 'FAQ Created',
         module: 'FAQs',
-        recordId: id || faqPayload.id || '',
+        recordId: savedId || faqPayload.id || '',
         description: `${editingFaq ? 'Updated' : 'Created'} FAQ: "${formData.q.slice(0, 40)}..."`
-      }))
-      .catch(console.error);
-    adminStore.saveFaq({ q: formData.q, a: formData.a, category: formData.category, published: formData.published, id: editingFaq?.id });
-    setIsCreating(false);
-    setEditingFaq(null);
+      }).catch(() => {});
+      adminStore.saveFaq({ q: formData.q, a: formData.a, category: formData.category, published: formData.published, id: savedId || editingFaq?.id });
+      setIsCreating(false);
+      setEditingFaq(null);
+    } catch (err) {
+      console.error('Failed to save FAQ in Firestore:', err);
+      setActionError(`Failed to save FAQ: ${err?.message || err}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm('Delete this FAQ entry?')) {
-      deleteFaqFromFirestore(id)
-        .then(() => logActionToFirestore({ action: 'FAQ Deleted', module: 'FAQs', recordId: id, description: `Deleted FAQ ${id}` }))
-        .catch(console.error);
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this FAQ entry?')) return;
+    setActionError('');
+    try {
+      await deleteFaqFromFirestore(id);
+      logActionToFirestore({
+        action: 'FAQ Deleted',
+        module: 'FAQs',
+        recordId: id,
+        description: `Deleted FAQ ${id}`
+      }).catch(() => {});
       adminStore.deleteFaq(id);
+    } catch (err) {
+      console.error('Failed to delete FAQ in Firestore:', err);
+      setActionError(`Failed to delete FAQ: ${err?.message || err}`);
     }
   };
 
@@ -88,6 +110,12 @@ export default function FaqsView({ faqs }) {
           <Plus size={16} /> Add New FAQ
         </button>
       </div>
+
+      {actionError && !isCreating && (
+        <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem' }}>
+          {actionError}
+        </div>
+      )}
 
       {/* FAQs List */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -215,12 +243,18 @@ export default function FaqsView({ faqs }) {
                 </div>
               </div>
 
+              {actionError && (
+                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem' }}>
+                  {actionError}
+                </div>
+              )}
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-                <button type="button" onClick={() => setIsCreating(false)} className="btn btn-sm btn-secondary">
+                <button type="button" onClick={() => setIsCreating(false)} disabled={saving} className="btn btn-sm btn-secondary">
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-sm btn-primary" style={{ padding: '8px 20px' }}>
-                  Save FAQ
+                <button type="submit" disabled={saving} className="btn btn-sm btn-primary" style={{ padding: '8px 20px', opacity: saving ? 0.7 : 1 }}>
+                  {saving ? 'Saving...' : 'Save FAQ'}
                 </button>
               </div>
             </form>

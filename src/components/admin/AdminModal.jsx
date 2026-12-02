@@ -1,29 +1,40 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Lock, 
-  KeyRound, 
-  LayoutDashboard, 
-  Users, 
-  Briefcase, 
-  Layers, 
-  Star, 
-  HelpCircle, 
-  BookOpen, 
-  Settings as SettingsIcon, 
-  ShieldCheck, 
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  Lock,
+  KeyRound,
+  LayoutDashboard,
+  Users,
+  Briefcase,
+  Layers,
+  Star,
+  HelpCircle,
+  BookOpen,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  ShieldAlert,
   CheckSquare,
-  LogOut, 
+  LogOut,
   ArrowLeft,
   Home,
   Loader
 } from 'lucide-react';
 import AashaLogo from '../AashaLogo';
-import { adminStore } from '../../utils/adminStore';
-import { 
-  loginAdmin, logoutAdmin, subscribeToAuthState,
-  subscribeToLeads, subscribeToProjects, subscribeToServices,
-  subscribeToFaqs, subscribeToReviews, subscribeToCareers,
-  subscribeToBlogPosts, subscribeToSettings, subscribeToAuditLogs
+import {
+  loginAdmin,
+  logoutAdmin,
+  clearAuthSession,
+  subscribeToAuthState,
+  verifyAdminAuthorization,
+  subscribeToUserProfile,
+  subscribeToLeads,
+  subscribeToProjects,
+  subscribeToServices,
+  subscribeToFaqs,
+  subscribeToReviews,
+  subscribeToCareers,
+  subscribeToBlogPosts,
+  subscribeToSettings,
+  subscribeToAuditLogs
 } from '../../firebaseStore';
 
 import DashboardView from './modules/DashboardView';
@@ -35,106 +46,117 @@ import TestimonialsView from './modules/TestimonialsView';
 import CareersBlogSettingsView from './modules/CareersBlogSettingsView';
 import ChecklistView from './modules/ChecklistView';
 
-export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTheme }) {
-  const [auth, setAuth] = useState(() => adminStore.getAuth());
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
-  const [loginLoading, setLoginLoading] = useState(false);
-
-  // ── Firestore real-time state for ALL collections ─────────────────────
-  const [firestoreLeads, setFirestoreLeads]             = useState([]);
-  const [firestoreProjects, setFirestoreProjects]       = useState([]);
-  const [firestoreServices, setFirestoreServices]       = useState([]);
-  const [firestoreFaqs, setFirestoreFaqs]               = useState([]);
+/**
+ * Authenticated Admin Workspace.
+ * Mounted ONLY when AdminModal is open AND Firebase Auth + Firestore users/{uid}
+ * verification have succeeded (role === 'admin' && status === 'Active').
+ */
+function AdminWorkspace({ adminUser, theme, onToggleTheme, onClose, onLogout, onRevoked, cleanupRef }) {
+  const [firestoreLeads, setFirestoreLeads] = useState([]);
+  const [firestoreProjects, setFirestoreProjects] = useState([]);
+  const [firestoreServices, setFirestoreServices] = useState([]);
+  const [firestoreFaqs, setFirestoreFaqs] = useState([]);
   const [firestoreTestimonials, setFirestoreTestimonials] = useState([]);
-  const [firestoreCareers, setFirestoreCareers]         = useState([]);
-  const [firestoreBlogs, setFirestoreBlogs]             = useState([]);
-  const [firestoreSettings, setFirestoreSettings]       = useState(null);
-  const [firestoreAuditLogs, setFirestoreAuditLogs]     = useState([]);
+  const [firestoreCareers, setFirestoreCareers] = useState([]);
+  const [firestoreBlogs, setFirestoreBlogs] = useState([]);
+  const [firestoreSettings, setFirestoreSettings] = useState(null);
+  const [firestoreAuditLogs, setFirestoreAuditLogs] = useState([]);
+  const [collectionErrors, setCollectionErrors] = useState({});
+  const [loadedCollections, setLoadedCollections] = useState({});
 
-  // Navigation tabs
   const [currentTab, setCurrentTab] = useState('dashboard');
-  const [, setStoreVersion] = useState(0);
 
-  // ── Firebase Auth subscription ────────────────────────────────────────
+  // Subscribe to admin Firestore collections ONLY while verified workspace is mounted
   useEffect(() => {
-    const unsub = subscribeToAuthState((firebaseUser) => {
-      if (firebaseUser) {
-        const authData = { isAuthenticated: true, user: firebaseUser.email, uid: firebaseUser.uid, loggedInAt: new Date().toISOString() };
-        adminStore.setAuth(authData);
-        setAuth(authData);
-      } else {
-        const localAuth = adminStore.getAuth();
-        setAuth(localAuth || { isAuthenticated: false, user: null });
-      }
-    });
-    return () => unsub();
-  }, []);
+    let disposed = false;
 
-  // ── Subscribe to ALL Firestore collections (real-time) ────────────────
-  useEffect(() => {
-    const unsubscribers = [
-      subscribeToLeads     ((d) => setFirestoreLeads(d)),
-      subscribeToProjects  ((d) => setFirestoreProjects(d)),
-      subscribeToServices  ((d) => setFirestoreServices(d)),
-      subscribeToFaqs      ((d) => setFirestoreFaqs(d)),
-      subscribeToReviews   ((d) => setFirestoreTestimonials(d)),
-      subscribeToCareers   ((d) => setFirestoreCareers(d)),
-      subscribeToBlogPosts ((d) => setFirestoreBlogs(d)),
-      subscribeToSettings  ((d) => setFirestoreSettings(d)),
-      subscribeToAuditLogs ((d) => setFirestoreAuditLogs(d))
-    ];
-    return () => unsubscribers.forEach(u => { try { u(); } catch(_) {} });
-  }, []);
-
-  // ── Listen for localStorage store updates (fallback sync) ─────────────
-  useEffect(() => {
-    const handleUpdate = () => {
-      setStoreVersion((v) => v + 1);
-      setAuth(adminStore.getAuth());
+    const markLoaded = (collectionName) => {
+      if (disposed) return;
+      setLoadedCollections((prev) => ({ ...prev, [collectionName]: true }));
+      setCollectionErrors((prev) => {
+        if (!prev[collectionName]) return prev;
+        const next = { ...prev };
+        delete next[collectionName];
+        return next;
+      });
     };
-    window.addEventListener('aasha_store_update', handleUpdate);
-    return () => window.removeEventListener('aasha_store_update', handleUpdate);
-  }, []);
 
-  if (!isOpen) return null;
+    const handleListenerError = (collectionName) => (err) => {
+      if (disposed) return;
+      const msg =
+        err?.code === 'permission-denied'
+          ? `Read permission denied on "${collectionName}". Verify deployed Firestore Security Rules allow verified administrators.`
+          : `Listener error on "${collectionName}": ${err?.message || 'Unknown error'}`;
+      setCollectionErrors((prev) => ({ ...prev, [collectionName]: msg }));
+    };
 
-  // ── Resolve data: Firestore first, localStorage seed as fallback ───────
-  const leads        = firestoreLeads.length        > 0 ? firestoreLeads        : adminStore.getLeads();
-  const projects     = firestoreProjects.length     > 0 ? firestoreProjects     : adminStore.getProjects();
-  const services     = firestoreServices.length     > 0 ? firestoreServices     : adminStore.getServices();
-  const faqs         = firestoreFaqs.length         > 0 ? firestoreFaqs         : adminStore.getFaqs();
-  const testimonials = firestoreTestimonials.length > 0 ? firestoreTestimonials : adminStore.getTestimonials();
-  const careers      = firestoreCareers.length      > 0 ? firestoreCareers      : adminStore.getCareers();
-  const blogs        = firestoreBlogs.length        > 0 ? firestoreBlogs        : adminStore.getBlogs();
-  const settings     = firestoreSettings             ? firestoreSettings         : adminStore.getSettings();
-  const auditLogs    = firestoreAuditLogs.length    > 0 ? firestoreAuditLogs    : adminStore.getAuditLogs();
+    const unsubscribers = [
+      subscribeToLeads((d) => { setFirestoreLeads(d); markLoaded('leads'); }, handleListenerError('leads')),
+      subscribeToProjects((d) => { setFirestoreProjects(d); markLoaded('projects'); }, handleListenerError('projects')),
+      subscribeToServices((d) => { setFirestoreServices(d); markLoaded('services'); }, handleListenerError('services')),
+      subscribeToFaqs((d) => { setFirestoreFaqs(d); markLoaded('faqs'); }, handleListenerError('faqs')),
+      subscribeToReviews((d) => { setFirestoreTestimonials(d); markLoaded('clientReviews'); }, handleListenerError('clientReviews')),
+      subscribeToCareers((d) => { setFirestoreCareers(d); markLoaded('careers'); }, handleListenerError('careers')),
+      subscribeToBlogPosts((d) => { setFirestoreBlogs(d); markLoaded('blogPosts'); }, handleListenerError('blogPosts')),
+      subscribeToSettings((d) => { setFirestoreSettings(d); markLoaded('companySettings'); }, handleListenerError('companySettings')),
+      subscribeToAuditLogs((d) => { setFirestoreAuditLogs(d); markLoaded('auditLogs'); }, handleListenerError('auditLogs')),
+      subscribeToUserProfile(
+        adminUser.uid,
+        (profile) => {
+          if (disposed) return;
+          if (!profile || profile.role !== 'admin') {
+            onRevoked('unauthorized', 'Administrator privileges were revoked for this account.');
+          } else if (profile.status !== 'Active') {
+            onRevoked('disabled', 'Your administrator account has been disabled.');
+          }
+        },
+        (err) => {
+          if (disposed) return;
+          if (err?.code === 'permission-denied') {
+            onRevoked('unauthorized', 'Administrator profile access denied.');
+          }
+        }
+      )
+    ];
 
-  const newLeadsCount = leads.filter(l => l.status === 'New').length;
+    const teardown = () => {
+      disposed = true;
+      unsubscribers.forEach((u) => {
+        try {
+          u();
+        } catch (_) {
+          // Ignore already-closed listener cleanup
+        }
+      });
+    };
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setLoginLoading(true);
-    setLoginError('');
-    const result = await loginAdmin(email, password);
-    setLoginLoading(false);
-    if (result.success) {
-      const authData = { isAuthenticated: true, user: result.user?.email || email };
-      setAuth(authData);
-    } else {
-      setLoginError(result.message);
+    if (cleanupRef) {
+      cleanupRef.current = teardown;
     }
-  };
 
-  const handleLogout = async () => {
-    const currentAuth = adminStore.getAuth();
-    await logoutAdmin(currentAuth?.uid || '', currentAuth?.user || '');
-    adminStore.logout();
-    setAuth({ isAuthenticated: false, user: null });
-    setEmail('');
-    setPassword('');
-  };
+    return () => {
+      if (cleanupRef && cleanupRef.current === teardown) {
+        cleanupRef.current = null;
+      }
+      teardown();
+    };
+  }, [adminUser.uid, cleanupRef, onRevoked]);
+
+  // All AdminWorkspace data comes strictly from Firestore — never mask empty/failed reads with localStorage seeds
+  const leads = firestoreLeads;
+  const auditLogs = firestoreAuditLogs;
+  const projects = firestoreProjects;
+  const services = firestoreServices;
+  const faqs = firestoreFaqs;
+  const testimonials = firestoreTestimonials;
+  const careers = firestoreCareers;
+  const blogs = firestoreBlogs;
+  const settings = firestoreSettings || {};
+
+  const activeErrorMessages = Object.values(collectionErrors);
+  const hasAnyLoaded = Object.keys(loadedCollections).length > 0;
+
+  const newLeadsCount = leads.filter((l) => l.status === 'New').length;
 
   const navGroups = [
     {
@@ -166,8 +188,411 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
   ];
 
   return (
-    <div 
-      style={{ 
+    <>
+      {/* Top Full-Width Header Bar */}
+      <header
+        style={{
+          height: '62px',
+          borderBottom: '1px solid var(--border-subtle)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 24px',
+          background: 'var(--bg-surface-elevated)',
+          flexShrink: 0,
+          zIndex: 10
+        }}
+      >
+        {/* Left: Brand + Badge */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <AashaLogo height={28} theme={theme} />
+          <div style={{ height: '20px', width: '1px', background: 'var(--border-subtle)' }} />
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
+              Enterprise Admin Console
+            </span>
+            <span className="badge badge-brand" style={{ fontSize: '9.5px', padding: '2px 8px' }}>
+              Blueprint v1.0
+            </span>
+          </div>
+        </div>
+
+        {/* Right: Verified Admin Email + Logout + View Live Site */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div
+            title={`Verified Admin UID: ${adminUser.uid}`}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 12px', borderRadius: '20px', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.25)', fontSize: '0.8rem', color: '#10B981', fontWeight: 600 }}
+          >
+            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10B981', boxShadow: '0 0 8px #10B981' }} />
+            <span>{adminUser.email}</span>
+          </div>
+
+          <button
+            onClick={onLogout}
+            title="Logout"
+            className="btn btn-sm btn-secondary"
+            style={{ padding: '6px 14px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+          >
+            <LogOut size={14} /> Logout
+          </button>
+
+          <button
+            onClick={onClose}
+            className="btn btn-sm btn-primary"
+            style={{ padding: '7px 16px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 600 }}
+          >
+            <Home size={14} /> View Live Website
+          </button>
+        </div>
+      </header>
+
+      {/* Full-Screen Workspace Body (Fixed Sidebar + Smooth Scroll Canvas) */}
+      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }} className="admin-workspace-container">
+        {/* Sidebar Navigation */}
+        <aside
+          className="admin-sidebar"
+          style={{
+            width: '260px',
+            flexShrink: 0,
+            borderRight: '1px solid var(--border-subtle)',
+            background: 'var(--bg-surface)',
+            padding: '16px 12px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+            overflowY: 'auto'
+          }}
+        >
+          {navGroups.map((grp, gIdx) => (
+            <div key={gIdx} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <div style={{ fontSize: '0.70rem', color: theme === 'light' ? '#64748B' : 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', padding: '4px 10px' }}>
+                {grp.group}
+              </div>
+
+              {grp.items.map((item) => {
+                const isActive = currentTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setCurrentTab(item.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      padding: '9px 12px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: isActive
+                        ? (theme === 'light' ? 'rgba(242, 90, 25, 0.12)' : 'rgba(242, 90, 25, 0.18)')
+                        : 'transparent',
+                      color: isActive
+                        ? 'var(--brand-primary)'
+                        : (theme === 'light' ? '#334155' : '#94A3B8'),
+                      fontWeight: isActive ? 700 : 500,
+                      fontSize: '0.84rem',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'all 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isActive) e.currentTarget.style.background = theme === 'light' ? '#EDF2F7' : 'var(--bg-surface-elevated)';
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isActive) e.currentTarget.style.background = 'transparent';
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </div>
+
+                    {item.badge && (
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: '10px',
+                          background: item.badgeColor
+                            ? item.badgeColor
+                            : (theme === 'light' ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.1)'),
+                          color: item.badgeColor ? '#ffffff' : (theme === 'light' ? '#1E293B' : '#ffffff')
+                        }}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </aside>
+
+        {/* Main Content Area */}
+        <main
+          style={{
+            flex: 1,
+            padding: '28px 36px',
+            overflowY: 'auto',
+            background: 'var(--bg-canvas)'
+          }}
+        >
+          <div style={{ maxWidth: '1440px', margin: '0 auto', width: '100%' }}>
+            {activeErrorMessages.length > 0 && (
+              <div
+                style={{
+                  marginBottom: '18px',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  background: 'rgba(245, 158, 11, 0.12)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  color: '#F59E0B',
+                  fontSize: '0.84rem',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px'
+                }}
+              >
+                <ShieldAlert size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div>
+                  <div>{activeErrorMessages[0]}</div>
+                  {activeErrorMessages.length > 1 && (
+                    <div style={{ fontSize: '0.78rem', opacity: 0.9, marginTop: '4px' }}>
+                      +{activeErrorMessages.length - 1} additional collection(s) failed to sync from Firestore.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {!hasAnyLoaded && activeErrorMessages.length === 0 && (
+              <div style={{ marginBottom: '16px', fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Loader size={14} style={{ animation: 'spin 1s linear infinite' }} /> Syncing live Firestore data...
+              </div>
+            )}
+
+            {currentTab === 'dashboard' && (
+              <DashboardView
+                leads={leads}
+                projects={projects}
+                services={services}
+                auditLogs={auditLogs}
+                onNavigate={(tab) => setCurrentTab(tab)}
+              />
+            )}
+
+            {currentTab === 'leads' && (
+              <LeadsView leads={leads} />
+            )}
+
+            {currentTab === 'checklist' && (
+              <ChecklistView />
+            )}
+
+            {currentTab === 'projects' && (
+              <ProjectsView projects={projects} />
+            )}
+
+            {currentTab === 'services' && (
+              <ServicesView services={services} />
+            )}
+
+            {currentTab === 'testimonials' && (
+              <TestimonialsView testimonials={testimonials} />
+            )}
+
+            {currentTab === 'faqs' && (
+              <FaqsView faqs={faqs} />
+            )}
+
+            {(currentTab === 'careers' || currentTab === 'blog' || currentTab === 'settings' || currentTab === 'audit') && (
+              <CareersBlogSettingsView
+                subTab={currentTab}
+                careers={careers}
+                blogs={blogs}
+                settings={settings}
+                auditLogs={auditLogs}
+                theme={theme}
+                onToggleTheme={onToggleTheme}
+              />
+            )}
+          </div>
+        </main>
+      </div>
+    </>
+  );
+}
+
+export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTheme }) {
+  const [authStatus, setAuthStatus] = useState('loading'); // loading | unauthenticated | checking | authorized | unauthorized | disabled
+  const [adminUser, setAdminUser] = useState(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const authRequestIdRef = useRef(0);
+  const manualLoginActiveRef = useRef(false);
+  const rejectionRef = useRef(null);
+  const workspaceCleanupRef = useRef(null);
+
+  // Firebase Auth state restoration & authorization check (no localStorage fallback)
+  useEffect(() => {
+    let cancelled = false;
+
+    const unsub = subscribeToAuthState(async (firebaseUser) => {
+      if (cancelled || manualLoginActiveRef.current) {
+        return;
+      }
+
+      if (!firebaseUser) {
+        authRequestIdRef.current += 1;
+        setAdminUser(null);
+        if (rejectionRef.current) {
+          setAuthStatus(rejectionRef.current.status);
+          setLoginError(rejectionRef.current.message);
+        } else {
+          setAuthStatus('unauthenticated');
+        }
+        return;
+      }
+
+      const reqId = ++authRequestIdRef.current;
+      rejectionRef.current = null;
+      setAuthStatus('checking');
+
+      const authCheck = await verifyAdminAuthorization(firebaseUser.uid);
+      if (cancelled || reqId !== authRequestIdRef.current) {
+        return;
+      }
+
+      if (authCheck.status === 'authorized') {
+        setAdminUser({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          ...authCheck.profile
+        });
+        setAuthStatus('authorized');
+        setLoginError('');
+      } else {
+        const targetStatus =
+          authCheck.status === 'disabled'
+            ? 'disabled'
+            : authCheck.status === 'unauthorized'
+              ? 'unauthorized'
+              : 'unauthenticated';
+
+        if (targetStatus === 'unauthorized' || targetStatus === 'disabled') {
+          rejectionRef.current = { status: targetStatus, message: authCheck.message };
+        }
+        setAdminUser(null);
+        setAuthStatus(targetStatus);
+        setLoginError(authCheck.message);
+        await clearAuthSession().catch(() => {});
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, []);
+
+  const handleSessionRevoked = useCallback(async (reasonStatus, reasonMessage) => {
+    authRequestIdRef.current += 1;
+    if (workspaceCleanupRef.current) {
+      workspaceCleanupRef.current();
+    }
+    rejectionRef.current = { status: reasonStatus, message: reasonMessage };
+    setAdminUser(null);
+    setAuthStatus(reasonStatus);
+    setLoginError(reasonMessage);
+    await clearAuthSession().catch(() => {});
+  }, []);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    manualLoginActiveRef.current = true;
+    rejectionRef.current = null;
+    setLoginLoading(true);
+    setLoginError('');
+    authRequestIdRef.current += 1;
+
+    try {
+      const result = await loginAdmin(email, password);
+      authRequestIdRef.current += 1;
+
+      if (result.success) {
+        rejectionRef.current = null;
+        manualLoginActiveRef.current = false;
+        setAdminUser({
+          uid: result.user.uid,
+          email: result.user.email,
+          ...result.profile
+        });
+        setAuthStatus('authorized');
+        setLoginError('');
+        setPassword('');
+      } else {
+        const nextStatus =
+          result.status === 'disabled' || result.status === 'unauthorized'
+            ? result.status
+            : 'unauthenticated';
+        if (nextStatus === 'disabled' || nextStatus === 'unauthorized') {
+          rejectionRef.current = { status: nextStatus, message: result.message };
+        }
+        manualLoginActiveRef.current = false;
+        setAdminUser(null);
+        setAuthStatus(nextStatus);
+        setLoginError(result.message);
+      }
+    } catch (err) {
+      manualLoginActiveRef.current = false;
+      setAdminUser(null);
+      setAuthStatus('unauthenticated');
+      setLoginError(err?.message || 'Unexpected error during sign-in.');
+    } finally {
+      manualLoginActiveRef.current = false;
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    const uid = adminUser?.uid || '';
+    const userEmail = adminUser?.email || '';
+
+    authRequestIdRef.current += 1;
+    rejectionRef.current = null;
+
+    // Tear down all admin Firestore listeners before signing out
+    if (workspaceCleanupRef.current) {
+      workspaceCleanupRef.current();
+    }
+
+    setAdminUser(null);
+    setAuthStatus('unauthenticated');
+    setLoginError('');
+    setEmail('');
+    setPassword('');
+
+    try {
+      await logoutAdmin(uid, userEmail);
+    } catch (err) {
+      console.error('Logout error:', err);
+    }
+  };
+
+  // Do not mount AdminWorkspace or render UI when closed
+  if (!isOpen) return null;
+
+  const isCheckingSession = authStatus === 'loading' || authStatus === 'checking';
+
+  return (
+    <div
+      style={{
         position: 'fixed',
         top: 0,
         left: 0,
@@ -184,14 +609,9 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
         animation: 'fadeIn 0.2s ease-out'
       }}
     >
-      
-      {/* ============================================================ */}
-      {/* 1. LOGIN GATE (If not authenticated) */}
-      {/* ============================================================ */}
-      {!auth.isAuthenticated ? (
+      {/* 1. VERIFYING SESSION GATE */}
+      {isCheckingSession && (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', background: 'radial-gradient(circle at 50% 30%, rgba(242, 90, 25, 0.08) 0%, var(--bg-canvas) 70%)' }}>
-          
-          {/* Back to Website Button */}
           <button
             onClick={onClose}
             className="btn btn-sm btn-secondary"
@@ -200,11 +620,44 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
             <ArrowLeft size={16} /> Return to Public Website
           </button>
 
-          <div 
-            className="card" 
-            style={{ 
-              maxWidth: '440px', 
-              width: '100%', 
+          <div
+            className="card"
+            style={{
+              maxWidth: '400px',
+              width: '100%',
+              textAlign: 'center',
+              padding: '36px 32px',
+              background: 'var(--bg-surface-elevated)',
+              border: '1px solid var(--border-subtle)'
+            }}
+          >
+            <Loader size={28} color="var(--brand-primary)" style={{ animation: 'spin 1s linear infinite', margin: '0 auto 14px auto' }} />
+            <h3 style={{ fontSize: '1.1rem', margin: '0 0 6px 0', color: 'var(--text-primary)' }}>
+              Verifying Administrator Access
+            </h3>
+            <p style={{ fontSize: '0.84rem', margin: 0, color: 'var(--text-secondary)' }}>
+              Checking Firebase Authentication and administrator permissions...
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* 2. LOGIN / UNAUTHORIZED / DISABLED GATE */}
+      {!isCheckingSession && authStatus !== 'authorized' && (
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', background: 'radial-gradient(circle at 50% 30%, rgba(242, 90, 25, 0.08) 0%, var(--bg-canvas) 70%)' }}>
+          <button
+            onClick={onClose}
+            className="btn btn-sm btn-secondary"
+            style={{ position: 'absolute', top: '24px', left: '24px', display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 16px', fontSize: '0.85rem' }}
+          >
+            <ArrowLeft size={16} /> Return to Public Website
+          </button>
+
+          <div
+            className="card"
+            style={{
+              maxWidth: '440px',
+              width: '100%',
               textAlign: 'center',
               padding: '36px 32px',
               background: 'var(--bg-surface-elevated)',
@@ -266,9 +719,9 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
                 />
               </div>
 
-              <button 
-                type="submit" 
-                className="btn btn-primary" 
+              <button
+                type="submit"
+                className="btn btn-primary"
                 disabled={loginLoading}
                 style={{ marginTop: '6px', padding: '12px', fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: loginLoading ? 0.7 : 1 }}
               >
@@ -281,218 +734,24 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
             </form>
 
             <div style={{ marginTop: '22px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              Secured by Firebase Authentication
+              Secured by Firebase Authentication & Firestore Role Verification
             </div>
           </div>
         </div>
-      ) : (
-        
-        /* ============================================================ */
-        /* 2. AUTHENTICATED FULL-SCREEN WORKSPACE */
-        /* ============================================================ */
-        <>
-          {/* Top Full-Width Header Bar */}
-          <header 
-            style={{ 
-              height: '62px', 
-              borderBottom: '1px solid var(--border-subtle)', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'space-between', 
-              padding: '0 24px',
-              background: 'var(--bg-surface-elevated)',
-              flexShrink: 0,
-              zIndex: 10
-            }}
-          >
-            {/* Left: Brand + Badge */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <AashaLogo height={28} theme={theme} />
-              <div style={{ height: '20px', width: '1px', background: 'var(--border-subtle)' }} />
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
-                  Enterprise Admin Console
-                </span>
-                <span className="badge badge-brand" style={{ fontSize: '9.5px', padding: '2px 8px' }}>
-                  Blueprint v1.0
-                </span>
-              </div>
-            </div>
-
-            {/* Right: User status + View Live Site + Logout */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 12px', borderRadius: '20px', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.25)', fontSize: '0.8rem', color: '#10B981', fontWeight: 600 }}>
-                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10B981', boxShadow: '0 0 8px #10B981' }} />
-                Super Admin Active
-              </div>
-
-              <button
-                onClick={handleLogout}
-                title="Logout"
-                className="btn btn-sm btn-secondary"
-                style={{ padding: '6px 14px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                <LogOut size={14} /> Logout
-              </button>
-
-              <button
-                onClick={onClose}
-                className="btn btn-sm btn-primary"
-                style={{ padding: '7px 16px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 600 }}
-              >
-                <Home size={14} /> View Live Website
-              </button>
-            </div>
-          </header>
-
-          {/* Full-Screen Workspace Body (Fixed Sidebar + Smooth Scroll Canvas) */}
-          <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }} className="admin-workspace-container">
-            
-            {/* Sidebar Navigation */}
-            <aside 
-              className="admin-sidebar"
-              style={{ 
-                width: '260px', 
-                flexShrink: 0, 
-                borderRight: '1px solid var(--border-subtle)', 
-                background: 'var(--bg-surface)', 
-                padding: '16px 12px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                overflowY: 'auto'
-              }}
-            >
-              {navGroups.map((grp, gIdx) => (
-                <div key={gIdx} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <div style={{ fontSize: '0.70rem', color: theme === 'light' ? '#64748B' : 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', padding: '4px 10px' }}>
-                    {grp.group}
-                  </div>
-
-                  {grp.items.map((item) => {
-                    const isActive = currentTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => setCurrentTab(item.id)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          width: '100%',
-                          padding: '9px 12px',
-                          borderRadius: '8px',
-                          border: 'none',
-                          background: isActive 
-                            ? (theme === 'light' ? 'rgba(242, 90, 25, 0.12)' : 'rgba(242, 90, 25, 0.18)')
-                            : 'transparent',
-                          color: isActive 
-                            ? 'var(--brand-primary)' 
-                            : (theme === 'light' ? '#334155' : '#94A3B8'),
-                          fontWeight: isActive ? 700 : 500,
-                          fontSize: '0.84rem',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          transition: 'all 0.15s ease'
-                        }}
-                        onMouseEnter={(e) => {
-                          if (!isActive) e.currentTarget.style.background = theme === 'light' ? '#EDF2F7' : 'var(--bg-surface-elevated)';
-                        }}
-                        onMouseLeave={(e) => {
-                          if (!isActive) e.currentTarget.style.background = 'transparent';
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          {item.icon}
-                          <span>{item.label}</span>
-                        </div>
-
-                        {item.badge && (
-                          <span 
-                            style={{ 
-                              fontSize: '10px', 
-                              fontWeight: 700, 
-                              padding: '2px 7px', 
-                              borderRadius: '10px', 
-                              background: item.badgeColor 
-                                ? item.badgeColor 
-                                : (theme === 'light' ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.1)'),
-                              color: item.badgeColor ? '#ffffff' : (theme === 'light' ? '#1E293B' : '#ffffff')
-                            }}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </aside>
-
-            {/* Main Content Area (Single Smooth Scroll Container) */}
-            <main 
-              style={{ 
-                flex: 1, 
-                padding: '28px 36px', 
-                overflowY: 'auto', 
-                background: 'var(--bg-canvas)' 
-              }}
-            >
-              <div style={{ maxWidth: '1440px', margin: '0 auto', width: '100%' }}>
-                {currentTab === 'dashboard' && (
-                  <DashboardView
-                    leads={leads}
-                    projects={projects}
-                    services={services}
-                    auditLogs={auditLogs}
-                    onNavigate={(tab) => setCurrentTab(tab)}
-                  />
-                )}
-
-                {currentTab === 'leads' && (
-                  <LeadsView leads={leads} />
-                )}
-
-                {currentTab === 'checklist' && (
-                  <ChecklistView />
-                )}
-
-                {currentTab === 'projects' && (
-                  <ProjectsView projects={projects} />
-                )}
-
-                {currentTab === 'services' && (
-                  <ServicesView services={services} />
-                )}
-
-                {currentTab === 'testimonials' && (
-                  <TestimonialsView testimonials={testimonials} />
-                )}
-
-                {currentTab === 'faqs' && (
-                  <FaqsView faqs={faqs} />
-                )}
-
-                {(currentTab === 'careers' || currentTab === 'blog' || currentTab === 'settings' || currentTab === 'audit') && (
-                  <CareersBlogSettingsView
-                    subTab={currentTab}
-                    careers={careers}
-                    blogs={blogs}
-                    settings={settings}
-                    auditLogs={auditLogs}
-                    theme={theme}
-                    onToggleTheme={onToggleTheme}
-                  />
-                )}
-              </div>
-            </main>
-
-          </div>
-        </>
       )}
 
+      {/* 3. AUTHENTICATED & AUTHORIZED WORKSPACE */}
+      {!isCheckingSession && authStatus === 'authorized' && adminUser && (
+        <AdminWorkspace
+          adminUser={adminUser}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          onClose={onClose}
+          onLogout={handleLogout}
+          onRevoked={handleSessionRevoked}
+          cleanupRef={workspaceCleanupRef}
+        />
+      )}
     </div>
   );
 }

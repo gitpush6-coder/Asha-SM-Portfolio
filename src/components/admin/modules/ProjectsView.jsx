@@ -11,6 +11,8 @@ import { saveProjectToFirestore, deleteProjectFromFirestore, logActionToFirestor
 export default function ProjectsView({ projects }) {
   const [editingProject, setEditingProject] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const ADMIN_CATEGORIES = ['All', 'Websites', 'Software', 'GMB', 'AI / Automation', 'Mobile Apps'];
 
@@ -50,6 +52,7 @@ export default function ProjectsView({ projects }) {
       badge: isGmb ? 'GMB' : (activeCategory !== 'All' ? activeCategory : 'Featured Case Study')
     });
     setEditingProject(null);
+    setActionError('');
     setIsCreating(true);
   };
 
@@ -69,11 +72,14 @@ export default function ProjectsView({ projects }) {
       accentColor: project.accentColor || '#10B981',
       badge: project.badge || 'GMB'
     });
+    setActionError('');
     setIsCreating(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    setSaving(true);
+    setActionError('');
     try {
       const features = formData.featuresText
         ? formData.featuresText.split('\n').map((s) => s.trim()).filter(Boolean)
@@ -83,7 +89,7 @@ export default function ProjectsView({ projects }) {
         : [];
 
       const projectPayload = {
-        id: editingProject ? editingProject.id : 'proj-' + Date.now(),
+        ...(editingProject?.id ? { id: editingProject.id } : {}),
         title: formData.title || 'Untitled Case Study',
         category: formData.category || 'GMB',
         industry: formData.industry || 'General Industry',
@@ -98,32 +104,44 @@ export default function ProjectsView({ projects }) {
         badge: formData.badge || formData.category || 'Case Study'
       };
 
-      // Write to Firestore (primary) + localStorage (fallback)
-      saveProjectToFirestore(projectPayload)
-        .then((id) => {
-          logActionToFirestore({
-            action: editingProject ? 'Project Updated' : 'Project Created',
-            module: 'Projects',
-            recordId: id || projectPayload.id,
-            description: `${editingProject ? 'Updated' : 'Created'} project: ${projectPayload.title}`
-          });
-        })
-        .catch(console.error);
-      adminStore.saveProject(projectPayload);
+      // Write to Firestore (addDoc on create, updateDoc on edit)
+      const savedId = await saveProjectToFirestore(projectPayload);
+      logActionToFirestore({
+        action: editingProject ? 'Project Updated' : 'Project Created',
+        module: 'Projects',
+        recordId: savedId || editingProject?.id || '',
+        description: `${editingProject ? 'Updated' : 'Created'} project: ${projectPayload.title}`
+      }).catch(() => {});
+      adminStore.saveProject({
+        ...(editingProject || {}),
+        ...projectPayload,
+        id: savedId || editingProject?.id
+      });
       setIsCreating(false);
       setEditingProject(null);
     } catch (err) {
       console.error('Error saving project:', err);
-      alert('Error saving project: ' + err.message);
+      setActionError(`Failed to save project to Firestore: ${err?.message || err}`);
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm('Delete this case study? It will be removed from the public website immediately.')) {
-      deleteProjectFromFirestore(id)
-        .then(() => logActionToFirestore({ action: 'Project Deleted', module: 'Projects', recordId: id, description: `Deleted project ${id}` }))
-        .catch(console.error);
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this case study? It will be removed from the public website immediately.')) return;
+    setActionError('');
+    try {
+      await deleteProjectFromFirestore(id);
+      logActionToFirestore({
+        action: 'Project Deleted',
+        module: 'Projects',
+        recordId: id,
+        description: `Deleted project ${id}`
+      }).catch(() => {});
       adminStore.deleteProject(id);
+    } catch (err) {
+      console.error('Error deleting project:', err);
+      setActionError(`Failed to delete project from Firestore: ${err?.message || err}`);
     }
   };
 
@@ -155,6 +173,11 @@ export default function ProjectsView({ projects }) {
       </div>
 
       {/* Category Filter Tabs for Admin */}
+      {actionError && !isCreating && (
+        <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem' }}>
+          {actionError}
+        </div>
+      )}
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
         {ADMIN_CATEGORIES.map((cat) => {
           const count = cat === 'All' ? projects.length : projects.filter(p => p.category === cat).length;
@@ -427,12 +450,18 @@ export default function ProjectsView({ projects }) {
                 />
               </div>
 
+              {actionError && (
+                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem' }}>
+                  {actionError}
+                </div>
+              )}
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-                <button type="button" onClick={() => setIsCreating(false)} className="btn btn-sm btn-secondary">
+                <button type="button" onClick={() => setIsCreating(false)} disabled={saving} className="btn btn-sm btn-secondary">
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-sm btn-primary" style={{ padding: '8px 20px' }}>
-                  {editingProject ? 'Save Changes' : 'Publish Project'}
+                <button type="submit" disabled={saving} className="btn btn-sm btn-primary" style={{ padding: '8px 20px', opacity: saving ? 0.7 : 1 }}>
+                  {saving ? 'Saving...' : (editingProject ? 'Save Changes' : 'Publish Project')}
                 </button>
               </div>
             </form>

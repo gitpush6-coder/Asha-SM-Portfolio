@@ -7,9 +7,11 @@ export default function Footer({ onOpenContact, onSelectService, onOpenAdmin, th
   const [showClickBadge, setShowClickBadge] = useState(false);
   const timerRef = useRef(null);
 
-  const displayEmail = 'hr.smtechsolution@gmail.com';
-  const displayPhone = '+91 84462 18623';
-  const displayAddress = 
+  const displayCompanyName = settings?.companyName || 'AASHA-SM TECHNOLOGIES PRIVATE LIMITED';
+  const displayEmail = settings?.email || 'contact@aashatech.com';
+  const displayPhone = settings?.phone || '+91 84849 53288';
+  const displayAddress =
+    settings?.address ||
     'Madhvendu Apartments, 14 Tapobhumi Society, Dattawadi, Pune, Maharashtra 411030';
   const handleLogoClick = () => {
     const nextCount = clickCount + 1;
@@ -79,7 +81,7 @@ export default function Footer({ onOpenContact, onSelectService, onOpenAdmin, th
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div
               onClick={handleLogoClick}
-              title="AASHA-SM TECHNOLOGIES"
+              title={displayCompanyName}
               style={{
                 cursor: 'pointer',
                 position: 'relative',
@@ -240,7 +242,7 @@ export default function Footer({ onOpenContact, onSelectService, onOpenAdmin, th
           }}
         >
           <div>
-            © 2026 AASHA-SM TECHNOLOGIES PRIVATE LIMITED. All rights reserved.
+            © 2026 {displayCompanyName}. All rights reserved.
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>

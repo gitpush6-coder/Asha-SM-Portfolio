@@ -17,7 +17,6 @@ const STORAGE_KEYS = {
   BLOG: 'aasha_admin_blogs',
   SETTINGS: 'aasha_admin_settings',
   AUDIT: 'aasha_admin_audit_logs',
-  AUTH: 'aasha_admin_auth',
   CHECKLIST: 'aasha_admin_checklist'
 };
 
@@ -99,7 +98,7 @@ const INITIAL_LEADS = [
 
 // Initial Seed FAQs
 // BUG FIX #15/#16/#17 — corrected field names: q→question, a→answer, published→status
-const INITIAL_FAQS = [
+export const INITIAL_FAQS = [
   {
     id: 'faq-1',
     category: 'Timelines',
@@ -171,7 +170,7 @@ const INITIAL_FAQS = [
 
 // Initial Seed Testimonials (clientReviews)
 // BUG FIX #11/#12/#13/#14 — corrected field names: quote→review, author→clientName, visible→featured
-const INITIAL_TESTIMONIALS = [
+export const INITIAL_TESTIMONIALS = [
   {
     id: 'test-1',
     clientName: "Senior Operations Director",
@@ -217,7 +216,7 @@ const INITIAL_TESTIMONIALS = [
 // Initial Seed Careers (Blueprint Page 7)
 // BUG FIX #18/#19/#20/#21/#22 — corrected field names: title→jobTitle, type→employmentType
 //   added missing fields: requirements, salaryRange, deadline
-const INITIAL_CAREERS = [
+export const INITIAL_CAREERS = [
   {
     id: 'career-1',
     jobTitle: 'Full Stack React / Node.js Engineer',
@@ -268,7 +267,7 @@ const INITIAL_CAREERS = [
 
 // Initial Seed Blog Posts (collection: blogPosts)
 // BUG FIX #24/#25/#26/#27/#28/#29/#30 — added slug, content, excerpt, authorId, coverImage, tags, publishedAt
-const INITIAL_BLOGS = [
+export const INITIAL_BLOGS = [
   {
     id: 'blog-1',
     title: 'Why Growing Enterprises Are Replacing Legacy Spreadsheets with Custom ERPs',
@@ -312,10 +311,10 @@ const INITIAL_SETTINGS = {
   tagline: 'Enterprise Digital Engineering & Custom Software Architecture',
   phone: '+91 84849 53288',
   whatsapp: '+91 84849 53288',
-  email: 'SM@gmail.com',
+  email: 'contact@aashatech.com',
   website: 'https://aashatech.com',                       // BUG FIX #41
-  address: 'Commercial IT Hub, Pune, Maharashtra, India 411045',
-  workingHours: 'Mon – Sat: 09:30 AM – 07:00 PM IST',
+  address: 'Madhvendu Apartments, 14 Tapobhumi Society, Dattawadi, Pune, Maharashtra 411030',
+  workingHours: 'Mon – Sat: 10:00 AM – 06:30 PM IST',
   socialLinks: {                                          // BUG FIX #39
     linkedin: '',
     twitter: '',
@@ -692,14 +691,6 @@ export const adminStore = {
   saveSettings: (settings) => {
     setStored(STORAGE_KEYS.SETTINGS, settings);
     adminStore.logAction('Settings Updated', 'Settings', 'Updated company contact and SEO configuration.');
-  },
-
-  // --- AUTH STATUS ---
-  getAuth: () => getStored(STORAGE_KEYS.AUTH, { isAuthenticated: false, user: null }),
-  setAuth: (authData) => setStored(STORAGE_KEYS.AUTH, authData),
-  logout: () => {
-    setStored(STORAGE_KEYS.AUTH, { isAuthenticated: false, user: null });
-    adminStore.logAction('Admin Logout', 'Authentication', 'Admin logged out of console.');
   },
 
   // --- RESET ALL DATA TO DEFAULTS ---

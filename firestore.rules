@@ -1,0 +1,212 @@
+rules_version = '2';
+
+// ============================================================================
+// AASHA-SM PORTFOLIO — FIRESTORE SECURITY RULES
+// Firebase Project: aasha-portfolio-e924c (Spark Plan Compatible)
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // AUTHENTICATION & ADMIN AUTHORIZATION HELPERS
+    // ------------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    // Admin authorization via server/Console-managed users/{uid} document
+    function isAdmin() {
+      return isSignedIn()
+        && exists(userDocPath())
+        && get(userDocPath()).data.role == 'admin'
+        && get(userDocPath()).data.status == 'Active';
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // ------------------------------------------------------------------------
+    // 1. USERS (users/{uid})
+    //    - Authenticated users may only get their own profile to verify role/status
+    //    - Verified admins may list users
+    //    - All client writes are denied (prevents role/status self-promotion)
+    // ------------------------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. LEADS (leads/{leadId})
+    //    - Public create allowed with strict payload & fixed CRM defaults
+    //    - Read, update, and delete restricted to verified admins
+    // ------------------------------------------------------------------------
+    match /leads/{leadId} {
+      allow read, update, delete: if isAdmin();
+
+      allow create: if request.resource.data.keys().hasAll([
+          'name', 'email', 'phone', 'company', 'service', 'projectType',
+          'budget', 'contactMethod', 'message', 'status', 'priority',
+          'notes', 'followUpDate', 'assignedTo', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'name', 'email', 'phone', 'company', 'service', 'projectType',
+          'budget', 'contactMethod', 'message', 'status', 'priority',
+          'notes', 'followUpDate', 'assignedTo', 'createdAt'
+        ])
+        && isNonEmptyString(request.resource.data.name, 120)
+        && isNonEmptyString(request.resource.data.email, 200)
+        && request.resource.data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isNonEmptyString(request.resource.data.phone, 40)
+        && isOptionalString(request.resource.data.company, 150)
+        && isOptionalString(request.resource.data['service'], 100)
+        && isNonEmptyString(request.resource.data.projectType, 200)
+        && isOptionalString(request.resource.data.budget, 50)
+        && request.resource.data.contactMethod in ['whatsapp', 'phone', 'email']
+        && isNonEmptyString(request.resource.data.message, 3000)
+        && request.resource.data.status == 'New'
+        && request.resource.data.priority == 'High'
+        && request.resource.data.notes == ''
+        && request.resource.data.followUpDate == ''
+        && request.resource.data.assignedTo == 'Unassigned'
+        && request.resource.data.createdAt == request.time;
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. AUDIT LOGS (auditLogs/{logId})
+    //    - Admin-only read
+    //    - Admin-only append-only create bound to caller UID & server timestamp
+    //    - Updates and deletes strictly denied
+    // ------------------------------------------------------------------------
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'userId', 'userName', 'action', 'module',
+          'recordId', 'description', 'ipAddress', 'metadata', 'timestamp'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'userId', 'userName', 'action', 'module',
+          'recordId', 'description', 'ipAddress', 'metadata', 'timestamp'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userName is string
+        && isNonEmptyString(request.resource.data.action, 100)
+        && isNonEmptyString(request.resource.data.module, 100)
+        && request.resource.data.recordId is string
+        && request.resource.data.description is string
+        && request.resource.data.ipAddress is string
+        && request.resource.data.metadata is map
+        && request.resource.data.timestamp == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. COMPANY SETTINGS (companySettings/general & companySettings/internal)
+    //    - general: public single-document get only; admin write (public fields only)
+    //    - internal: strictly admin-only read and write (maintenanceMode, etc.)
+    //    - list & delete denied on public path; delete denied on both
+    // ------------------------------------------------------------------------
+    match /companySettings/{docId} {
+      allow get: if docId == 'general' || (docId == 'internal' && isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && (
+          (docId == 'general'
+            && request.resource.data.keys().hasOnly([
+              'companyName', 'logo', 'tagline', 'phone', 'whatsapp', 'email',
+              'website', 'address', 'workingHours', 'socialLinks',
+              'seoTitle', 'seoDescription', 'updatedAt'
+            ])
+            && request.resource.data.updatedAt == request.time)
+          ||
+          (docId == 'internal'
+            && request.resource.data.keys().hasOnly(['maintenanceMode', 'updatedAt'])
+            && (!('maintenanceMode' in request.resource.data) || request.resource.data.maintenanceMode is bool)
+            && request.resource.data.updatedAt == request.time)
+        );
+
+      allow update: if isAdmin()
+        && (
+          (docId == 'general'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'companyName', 'logo', 'tagline', 'phone', 'whatsapp', 'email',
+              'website', 'address', 'workingHours', 'socialLinks',
+              'seoTitle', 'seoDescription', 'updatedAt'
+            ])
+            && request.resource.data.updatedAt == request.time)
+          ||
+          (docId == 'internal'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'maintenanceMode', 'updatedAt'
+            ])
+            && (!('maintenanceMode' in request.resource.data) || request.resource.data.maintenanceMode is bool)
+            && request.resource.data.updatedAt == request.time)
+        );
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. PUBLIC-READABLE PORTFOLIO CMS COLLECTIONS & ADMIN-ONLY CMS COLLECTIONS
+    //    - Public visitors may read Active projects, Active services,
+    //      Published clientReviews, and Active faqs (requires matching status
+    //      query filter on list).
+    //    - Verified active admins may read all statuses and perform all writes.
+    //    - careers, internships, and blogPosts remain strictly admin-only.
+    // ------------------------------------------------------------------------
+    match /projects/{projectId} {
+      allow read: if isAdmin() || resource.data.status == 'Active';
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /services/{serviceId} {
+      allow read: if isAdmin() || resource.data.status == 'Active';
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /clientReviews/{reviewId} {
+      allow read: if isAdmin() || resource.data.status == 'Published';
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /faqs/{faqId} {
+      allow read: if isAdmin() || resource.data.status == 'Active';
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /careers/{careerId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /internships/{internshipId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /blogPosts/{postId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------------
+    // 6. EXPLICIT DEFAULT DENY
+    // ------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

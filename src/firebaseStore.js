@@ -27,6 +27,7 @@ import {
   deleteDoc,
   query,
   orderBy,
+  limit,
   where,
   serverTimestamp,
   onSnapshot
@@ -78,20 +79,22 @@ const toSlug = (title) =>
 export const addLeadToFirestore = async (leadData) => {
   try {
     const docRef = await addDoc(collection(db, 'leads'), {
-      name: leadData.name || '',
-      email: leadData.email || '',
-      phone: leadData.phone || '',
-      company: leadData.company || '',
-      service: leadData.service || '',
-      projectType: leadData.projectType || '',
-      budget: leadData.budget || 'standard',
-      contactMethod: leadData.contactMethod || 'email',
-      message: leadData.message || '',
-      status: leadData.status || 'New',
-      priority: leadData.priority || 'High',
-      notes: leadData.notes || '',
-      followUpDate: leadData.followUpDate || '',
-      assignedTo: leadData.assignedTo || 'Unassigned',
+      name: typeof leadData.name === 'string' ? leadData.name.trim() : '',
+      email: typeof leadData.email === 'string' ? leadData.email.trim() : '',
+      phone: typeof leadData.phone === 'string' ? leadData.phone.trim() : '',
+      company: typeof leadData.company === 'string' ? leadData.company.trim() : '',
+      service: typeof leadData.service === 'string' ? leadData.service : '',
+      projectType: typeof leadData.projectType === 'string' ? leadData.projectType.trim() : '',
+      budget: typeof leadData.budget === 'string' ? leadData.budget : 'standard',
+      contactMethod: ['whatsapp', 'phone', 'email'].includes(leadData.contactMethod)
+        ? leadData.contactMethod
+        : 'email',
+      message: typeof leadData.message === 'string' ? leadData.message.trim() : '',
+      status: 'New',
+      priority: 'High',
+      notes: '',
+      followUpDate: '',
+      assignedTo: 'Unassigned',
       createdAt: serverTimestamp()
     });
     console.log('✅ Lead saved to Firestore:', docRef.id);
@@ -115,9 +118,16 @@ export const getLeadsFromFirestore = async () => {
 };
 
 /** Real-time leads listener (Admin Panel) */
-export const subscribeToLeads = (callback) => {
+export const subscribeToLeads = (callback, onError) => {
   const q = query(collection(db, 'leads'), orderBy('createdAt', 'desc'));
-  return onSnapshot(q, (snap) => callback(snap.docs.map(docToObj)));
+  return onSnapshot(
+    q,
+    (snap) => callback(snap.docs.map(docToObj)),
+    (error) => {
+      console.error('❌ Leads listener error:', error);
+      if (onError) onError(error);
+    }
+  );
 };
 
 /** Update a lead document */
@@ -156,47 +166,50 @@ export const deleteLeadFromFirestore = async (id) => {
 /** Add or update a project document */
 export const saveProjectToFirestore = async (project) => {
   try {
+    const baseFields = {
+      projectName: project.projectName || project.title || '',
+      title: project.title || project.projectName || '',
+      category: project.category || '',
+      industry: project.industry || '',
+      liveUrl: project.liveUrl || '',
+      description: project.description || project.summary || '',
+      summary: project.summary || project.description || '',
+      problem: project.problem || '',
+      solution: project.solution || '',
+      features: project.features || [],
+      techStack: project.techStack || project.technologies || [],
+      technologies: project.technologies || project.techStack || [],
+      outcome: project.outcome || '',
+      accentColor: project.accentColor || '#F25A19',
+      badge: project.badge || project.category || 'Featured',
+      updatedAt: serverTimestamp()
+    };
+
     if (project.id) {
-      // Update existing
-      await updateDoc(doc(db, 'projects', project.id), {
-        projectName: project.projectName || project.title || '',
-        clientId: project.clientId || '',
-        category: project.category || '',
-        status: project.status || 'Active',
-        description: project.description || '',
-        startDate: project.startDate || '',
-        deadline: project.deadline || '',
-        teamMembers: project.teamMembers || [],
-        technologies: project.technologies || [],
-        caseStudyEnabled: project.caseStudyEnabled ?? true,
-        // Preserve legacy UI fields for the front-end card rendering
-        title: project.title || project.projectName || '',
-        subtitle: project.subtitle || '',
-        accentColor: project.accentColor || '#F25A19',
-        badge: project.badge || project.category || 'Featured',
-        updatedAt: serverTimestamp()
-      });
+      // Preserve existing Firestore fields not exposed in the edit form unless explicitly provided
+      const updatePayload = { ...baseFields };
+      if (project.clientId !== undefined) updatePayload.clientId = project.clientId;
+      if (project.status !== undefined) updatePayload.status = project.status;
+      if (project.startDate !== undefined) updatePayload.startDate = project.startDate;
+      if (project.deadline !== undefined) updatePayload.deadline = project.deadline;
+      if (project.teamMembers !== undefined) updatePayload.teamMembers = project.teamMembers;
+      if (project.caseStudyEnabled !== undefined) updatePayload.caseStudyEnabled = project.caseStudyEnabled;
+      if (project.subtitle !== undefined) updatePayload.subtitle = project.subtitle;
+
+      await updateDoc(doc(db, 'projects', project.id), updatePayload);
       console.log('✅ Project updated:', project.id);
       return project.id;
     } else {
       const docRef = await addDoc(collection(db, 'projects'), {
-        projectName: project.projectName || project.title || '',
+        ...baseFields,
         clientId: project.clientId || '',
-        category: project.category || '',
         status: project.status || 'Active',
-        description: project.description || '',
         startDate: project.startDate || '',
         deadline: project.deadline || '',
         teamMembers: project.teamMembers || [],
-        technologies: project.technologies || [],
         caseStudyEnabled: project.caseStudyEnabled ?? true,
-        // Preserve legacy UI fields
-        title: project.title || project.projectName || '',
         subtitle: project.subtitle || '',
-        accentColor: project.accentColor || '#F25A19',
-        badge: project.badge || project.category || 'Featured',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
+        createdAt: serverTimestamp()
       });
       console.log('✅ Project created:', docRef.id);
       return docRef.id;
@@ -220,9 +233,16 @@ export const getProjectsFromFirestore = async () => {
 };
 
 /** Real-time projects listener */
-export const subscribeToProjects = (callback) => {
+export const subscribeToProjects = (callback, onError) => {
   const q = query(collection(db, 'projects'), orderBy('createdAt', 'desc'));
-  return onSnapshot(q, (snap) => callback(snap.docs.map(docToObj)));
+  return onSnapshot(
+    q,
+    (snap) => callback(snap.docs.map(docToObj)),
+    (error) => {
+      console.error('❌ Projects listener error:', error);
+      if (onError) onError(error);
+    }
+  );
 };
 
 /** Delete a project */
@@ -243,34 +263,62 @@ export const deleteProjectFromFirestore = async (id) => {
 // BUG FIXED #3 — services collection was not in Firestore at all
 // ==========================================================================
 
-/** Add or update a service document */
+/** Add or update a service document (preserves existing optional fields when omitted on edit) */
 export const saveServiceToFirestore = async (service) => {
   try {
-    const payload = {
-      serviceName: service.serviceName || service.title || '',
-      category: service.category || '',
-      description: service.description || '',
-      price: service.price || '',
-      status: service.status || 'Active',
-      features: service.features || [],
-      image: service.image || '',
-      order: service.order ?? 0,
-      // Preserve legacy UI fields (icon, title, highlights, etc.)
-      title: service.title || service.serviceName || '',
-      icon: typeof service.icon === 'string' ? service.icon : (service.id || 'Globe'),
-      highlights: service.highlights || [],
-      updatedAt: serverTimestamp()
-    };
+    const resolvedTitle = service.title !== undefined ? service.title : service.serviceName;
+    const resolvedServiceName = service.serviceName !== undefined ? service.serviceName : service.title;
 
     if (service.id) {
-      await updateDoc(doc(db, 'services', service.id), payload);
+      const updatePayload = {
+        updatedAt: serverTimestamp()
+      };
+
+      if (resolvedTitle !== undefined) updatePayload.title = resolvedTitle;
+      if (resolvedServiceName !== undefined) updatePayload.serviceName = resolvedServiceName;
+      if (service.ctaText !== undefined) updatePayload.ctaText = service.ctaText;
+      if (service.summary !== undefined) updatePayload.summary = service.summary;
+      if (service.description !== undefined) updatePayload.description = service.description;
+      if (service.category !== undefined) updatePayload.category = service.category;
+      if (service.price !== undefined) updatePayload.price = service.price;
+      if (service.status !== undefined) updatePayload.status = service.status;
+      if (service.features !== undefined) updatePayload.features = service.features;
+      if (service.capabilities !== undefined) updatePayload.capabilities = service.capabilities;
+      if (service.deliverables !== undefined) updatePayload.deliverables = service.deliverables;
+      if (service.useCases !== undefined) updatePayload.useCases = service.useCases;
+      if (service.image !== undefined) updatePayload.image = service.image;
+      if (service.highlights !== undefined) updatePayload.highlights = service.highlights;
+      if (service.order !== undefined) updatePayload.order = service.order;
+      if (service.icon !== undefined) {
+        updatePayload.icon = typeof service.icon === 'string' ? service.icon : (service.id || 'Globe');
+      }
+
+      await updateDoc(doc(db, 'services', service.id), updatePayload);
       console.log('✅ Service updated:', service.id);
       return service.id;
     } else {
-      const docRef = await addDoc(collection(db, 'services'), {
-        ...payload,
-        createdAt: serverTimestamp()
-      });
+      const createPayload = {
+        title: resolvedTitle || '',
+        serviceName: resolvedServiceName || '',
+        ctaText: service.ctaText || '',
+        summary: service.summary || service.description || '',
+        description: service.description || service.summary || '',
+        category: service.category || '',
+        price: service.price || '',
+        status: service.status || 'Active',
+        features: service.features || [],
+        capabilities: service.capabilities || [],
+        deliverables: service.deliverables || '',
+        useCases: service.useCases || '',
+        image: service.image || '',
+        icon: typeof service.icon === 'string' ? service.icon : 'Globe',
+        highlights: service.highlights || [],
+        order: service.order ?? 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      };
+
+      const docRef = await addDoc(collection(db, 'services'), createPayload);
       console.log('✅ Service created:', docRef.id);
       return docRef.id;
     }
@@ -285,7 +333,14 @@ export const getServicesFromFirestore = async () => {
   try {
     const q = query(collection(db, 'services'), orderBy('order', 'asc'));
     const snap = await getDocs(q);
-    return snap.docs.map(docToObj);
+    return snap.docs.map((d) => {
+      const obj = docToObj(d);
+      return {
+        ...obj,
+        title: obj.title || obj.serviceName || '',
+        summary: obj.summary || obj.description || ''
+      };
+    });
   } catch (error) {
     console.error('❌ Error getting services:', error);
     return [];
@@ -293,9 +348,26 @@ export const getServicesFromFirestore = async () => {
 };
 
 /** Real-time services listener */
-export const subscribeToServices = (callback) => {
+export const subscribeToServices = (callback, onError) => {
   const q = query(collection(db, 'services'), orderBy('order', 'asc'));
-  return onSnapshot(q, (snap) => callback(snap.docs.map(docToObj)));
+  return onSnapshot(
+    q,
+    (snap) =>
+      callback(
+        snap.docs.map((d) => {
+          const obj = docToObj(d);
+          return {
+            ...obj,
+            title: obj.title || obj.serviceName || '',
+            summary: obj.summary || obj.description || ''
+          };
+        })
+      ),
+    (error) => {
+      console.error('❌ Services listener error:', error);
+      if (onError) onError(error);
+    }
+  );
 };
 
 /** Delete a service */
@@ -328,6 +400,7 @@ export const saveReviewToFirestore = async (review) => {
       company: review.company || '',
       rating: Number(review.rating) || 5,
       review: review.review || review.quote || '',            // BUG FIX #11
+      service: review.service !== undefined ? review.service : '',
       projectId: review.projectId || '',                      // BUG FIX #14
       status: review.status || 'Published',
       featured: review.featured ?? review.visible ?? true,    // BUG FIX #13
@@ -335,6 +408,9 @@ export const saveReviewToFirestore = async (review) => {
     };
 
     if (review.id) {
+      if (review.service === undefined) delete payload.service;
+      if (review.projectId === undefined) delete payload.projectId;
+      if (review.status === undefined) delete payload.status;
       await updateDoc(doc(db, 'clientReviews', review.id), payload);
       console.log('✅ Review updated:', review.id);
       return review.id;
@@ -374,15 +450,21 @@ export const getReviewsFromFirestore = async () => {
 };
 
 /** Real-time reviews listener */
-export const subscribeToReviews = (callback) => {
+export const subscribeToReviews = (callback, onError) => {
   const q = query(collection(db, 'clientReviews'), orderBy('createdAt', 'desc'));
-  return onSnapshot(q, (snap) =>
-    callback(
-      snap.docs.map((d) => {
-        const obj = docToObj(d);
-        return { ...obj, author: obj.clientName, quote: obj.review, visible: obj.featured };
-      })
-    )
+  return onSnapshot(
+    q,
+    (snap) =>
+      callback(
+        snap.docs.map((d) => {
+          const obj = docToObj(d);
+          return { ...obj, author: obj.clientName, quote: obj.review, visible: obj.featured };
+        })
+      ),
+    (error) => {
+      console.error('❌ Reviews listener error:', error);
+      if (onError) onError(error);
+    }
   );
 };
 
@@ -458,15 +540,21 @@ export const getFaqsFromFirestore = async () => {
 };
 
 /** Real-time FAQs listener */
-export const subscribeToFaqs = (callback) => {
+export const subscribeToFaqs = (callback, onError) => {
   const q = query(collection(db, 'faqs'), orderBy('order', 'asc'));
-  return onSnapshot(q, (snap) =>
-    callback(
-      snap.docs.map((d) => {
-        const obj = docToObj(d);
-        return { ...obj, q: obj.question, a: obj.answer, published: obj.status === 'Active' };
-      })
-    )
+  return onSnapshot(
+    q,
+    (snap) =>
+      callback(
+        snap.docs.map((d) => {
+          const obj = docToObj(d);
+          return { ...obj, q: obj.question, a: obj.answer, published: obj.status === 'Active' };
+        })
+      ),
+    (error) => {
+      console.error('❌ FAQs listener error:', error);
+      if (onError) onError(error);
+    }
   );
 };
 
@@ -546,9 +634,16 @@ export const getCareersFromFirestore = async () => {
 };
 
 /** Real-time careers listener */
-export const subscribeToCareers = (callback) => {
+export const subscribeToCareers = (callback, onError) => {
   const q = query(collection(db, 'careers'), orderBy('createdAt', 'desc'));
-  return onSnapshot(q, (snap) => callback(snap.docs.map(docToObj)));
+  return onSnapshot(
+    q,
+    (snap) => callback(snap.docs.map(docToObj)),
+    (error) => {
+      console.error('❌ Careers listener error:', error);
+      if (onError) onError(error);
+    }
+  );
 };
 
 /** Delete a career opening */
@@ -616,9 +711,16 @@ export const getInternshipsFromFirestore = async () => {
 };
 
 /** Real-time internships listener */
-export const subscribeToInternships = (callback) => {
+export const subscribeToInternships = (callback, onError) => {
   const q = query(collection(db, 'internships'), orderBy('createdAt', 'desc'));
-  return onSnapshot(q, (snap) => callback(snap.docs.map(docToObj)));
+  return onSnapshot(
+    q,
+    (snap) => callback(snap.docs.map(docToObj)),
+    (error) => {
+      console.error('❌ Internships listener error:', error);
+      if (onError) onError(error);
+    }
+  );
 };
 
 /** Delete an internship */
@@ -703,9 +805,16 @@ export const getBlogPostsFromFirestore = async () => {
 };
 
 /** Real-time blog posts listener */
-export const subscribeToBlogPosts = (callback) => {
+export const subscribeToBlogPosts = (callback, onError) => {
   const q = query(collection(db, 'blogPosts'), orderBy('publishedAt', 'desc'));
-  return onSnapshot(q, (snap) => callback(snap.docs.map(docToObj)));
+  return onSnapshot(
+    q,
+    (snap) => callback(snap.docs.map(docToObj)),
+    (error) => {
+      console.error('❌ Blog posts listener error:', error);
+      if (onError) onError(error);
+    }
+  );
 };
 
 /** Delete a blog post */
@@ -730,8 +839,9 @@ export const deleteBlogPostFromFirestore = async (id) => {
 // ==========================================================================
 
 const SETTINGS_DOC = doc(db, 'companySettings', 'general');
+const INTERNAL_SETTINGS_DOC = doc(db, 'companySettings', 'internal');
 
-/** Fetch company settings from the fixed document path */
+/** Fetch public company settings from the fixed document path */
 export const getCompanySettingsFromFirestore = async () => {
   try {
     const snap = await getDoc(SETTINGS_DOC);
@@ -745,30 +855,43 @@ export const getCompanySettingsFromFirestore = async () => {
   }
 };
 
-/** Save company settings (merge so partial updates don't wipe the doc) */
+/** Save public company settings (strictly brand, contact, social, SEO fields; excludes internal & UI-only fields) */
 export const saveCompanySettingsToFirestore = async (settings) => {
   try {
-    await setDoc(
-      SETTINGS_DOC,
-      {
-        companyName: settings.companyName || '',
-        logo: settings.logo || '',                    // BUG FIX #40
-        email: settings.email || '',
-        phone: settings.phone || '',
-        website: settings.website || '',              // BUG FIX #41
-        address: settings.address || '',
-        socialLinks: settings.socialLinks || {        // BUG FIX #39
-          linkedin: '',
-          twitter: '',
-          instagram: '',
-          facebook: ''
-        },
-        // Keep any extra non-schema fields (whatsapp, tagline, seoTitle, etc.)
-        ...settings,
-        updatedAt: serverTimestamp()
-      },
-      { merge: true }
-    );
+    const payload = {
+      updatedAt: serverTimestamp()
+    };
+
+    const stringFields = [
+      'companyName',
+      'logo',
+      'tagline',
+      'phone',
+      'whatsapp',
+      'email',
+      'website',
+      'address',
+      'workingHours',
+      'seoTitle',
+      'seoDescription'
+    ];
+    for (const key of stringFields) {
+      if (typeof settings?.[key] === 'string') {
+        payload[key] = settings[key];
+      }
+    }
+
+    if (settings?.socialLinks && typeof settings.socialLinks === 'object') {
+      const rawSocial = settings.socialLinks;
+      payload.socialLinks = {
+        linkedin: typeof rawSocial.linkedin === 'string' ? rawSocial.linkedin : '',
+        twitter: typeof rawSocial.twitter === 'string' ? rawSocial.twitter : '',
+        instagram: typeof rawSocial.instagram === 'string' ? rawSocial.instagram : '',
+        facebook: typeof rawSocial.facebook === 'string' ? rawSocial.facebook : ''
+      };
+    }
+
+    await setDoc(SETTINGS_DOC, payload, { merge: true });
     console.log('✅ Company settings saved');
   } catch (error) {
     console.error('❌ Error saving company settings:', error);
@@ -776,30 +899,79 @@ export const saveCompanySettingsToFirestore = async (settings) => {
   }
 };
 
-/** Real-time settings listener */
-export const subscribeToSettings = (callback) => {
-  return onSnapshot(SETTINGS_DOC, (snap) => {
-    if (snap.exists()) callback({ id: snap.id, ...snap.data() });
-  });
+/** Real-time public settings listener */
+export const subscribeToSettings = (callback, onError) => {
+  return onSnapshot(
+    SETTINGS_DOC,
+    (snap) => {
+      if (snap.exists()) {
+        callback({ id: snap.id, ...snap.data() });
+      } else {
+        callback(null);
+      }
+    },
+    (error) => {
+      console.error('❌ Settings listener error:', error);
+      if (onError) onError(error);
+    }
+  );
+};
+
+/** Fetch admin-only internal operational settings (companySettings/internal) */
+export const getInternalSettingsFromFirestore = async () => {
+  try {
+    const snap = await getDoc(INTERNAL_SETTINGS_DOC);
+    if (snap.exists()) {
+      return { id: snap.id, ...snap.data() };
+    }
+    return null;
+  } catch (error) {
+    console.error('❌ Error getting internal settings:', error);
+    return null;
+  }
+};
+
+/** Save admin-only internal operational settings (companySettings/internal) */
+export const saveInternalSettingsToFirestore = async (internalSettings) => {
+  try {
+    const payload = {
+      updatedAt: serverTimestamp()
+    };
+    if (typeof internalSettings?.maintenanceMode === 'boolean') {
+      payload.maintenanceMode = internalSettings.maintenanceMode;
+    }
+    await setDoc(INTERNAL_SETTINGS_DOC, payload, { merge: true });
+    console.log('✅ Internal settings saved');
+  } catch (error) {
+    console.error('❌ Error saving internal settings:', error);
+    throw error;
+  }
+};
+
+/** Admin-only real-time listener for internal operational settings (never called on public site) */
+export const subscribeToInternalSettings = (callback, onError) => {
+  return onSnapshot(
+    INTERNAL_SETTINGS_DOC,
+    (snap) => {
+      if (snap.exists()) callback({ id: snap.id, ...snap.data() });
+    },
+    (error) => {
+      console.error('❌ Internal settings listener error:', error);
+      if (onError) onError(error);
+    }
+  );
 };
 
 // ==========================================================================
 // AUDIT LOGS — Firestore  (collection: "auditLogs")
 // Schema fields: userId, userName, action, module, recordId,
 //               description, ipAddress, timestamp, metadata
-// BUG FIXED #9  — audit logs were only written to localStorage
-// BUG FIXED #31 — `userId` was missing
-// BUG FIXED #32 — `userName` stored as `user`
-// BUG FIXED #33 — `description` stored as `details`
-// BUG FIXED #34 — `recordId` was missing
-// BUG FIXED #35 — `ipAddress` was missing
-// BUG FIXED #36 — `metadata` was missing
 // ==========================================================================
 
 /** Write an audit log entry to Firestore */
 export const logActionToFirestore = async ({
   userId = '',
-  userName = 'Admin',
+  userName = '',
   action,
   module,
   recordId = '',
@@ -807,15 +979,17 @@ export const logActionToFirestore = async ({
   metadata = {}
 }) => {
   try {
+    const resolvedUserId = userId || auth.currentUser?.uid || '';
+    const resolvedUserName = userName || auth.currentUser?.email || 'Admin';
     await addDoc(collection(db, 'auditLogs'), {
-      userId,                    // BUG FIX #31
-      userName,                  // BUG FIX #32
+      userId: resolvedUserId,
+      userName: resolvedUserName,
       action,
       module,
-      recordId,                  // BUG FIX #34
-      description,               // BUG FIX #33
-      ipAddress: '',             // BUG FIX #35 — populated server-side in production
-      metadata,                  // BUG FIX #36
+      recordId,
+      description,
+      ipAddress: '',
+      metadata,
       timestamp: serverTimestamp()
     });
   } catch (error) {
@@ -827,7 +1001,7 @@ export const logActionToFirestore = async ({
 /** Fetch recent audit logs */
 export const getAuditLogsFromFirestore = async (limitCount = 100) => {
   try {
-    const q = query(collection(db, 'auditLogs'), orderBy('timestamp', 'desc'));
+    const q = query(collection(db, 'auditLogs'), orderBy('timestamp', 'desc'), limit(limitCount));
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
       const obj = docToObj(d);
@@ -841,170 +1015,303 @@ export const getAuditLogsFromFirestore = async (limitCount = 100) => {
 };
 
 /** Real-time audit logs listener */
-export const subscribeToAuditLogs = (callback) => {
-  const q = query(collection(db, 'auditLogs'), orderBy('timestamp', 'desc'));
-  return onSnapshot(q, (snap) =>
-    callback(
-      snap.docs.map((d) => {
-        const obj = docToObj(d);
-        return { ...obj, user: obj.userName, details: obj.description };
-      })
-    )
+export const subscribeToAuditLogs = (callback, onError, limitCount = 100) => {
+  const q = query(collection(db, 'auditLogs'), orderBy('timestamp', 'desc'), limit(limitCount));
+  return onSnapshot(
+    q,
+    (snap) =>
+      callback(
+        snap.docs.map((d) => {
+          const obj = docToObj(d);
+          return { ...obj, user: obj.userName, details: obj.description };
+        })
+      ),
+    (error) => {
+      console.error('❌ Audit logs listener error:', error);
+      if (onError) onError(error);
+    }
   );
 };
 
 // ==========================================================================
 // USERS — Firestore  (collection: "users")
-// Schema fields: name, email, role, department, status, createdAt
-// BUG FIXED #10 — user profiles were never stored in Firestore
+// Server/Console-managed admin authorization profiles (read-only from client)
+// Schema fields: name, email, role, department, status, createdAt, updatedAt
 // ==========================================================================
-
-/** Create or update a user profile document using the Firebase Auth UID as the doc ID */
-export const saveUserProfileToFirestore = async (uid, profileData) => {
-  try {
-    await setDoc(
-      doc(db, 'users', uid),
-      {
-        name: profileData.name || profileData.displayName || '',
-        email: profileData.email || '',
-        role: profileData.role || 'admin',
-        department: profileData.department || 'Management',
-        status: profileData.status || 'Active',
-        updatedAt: serverTimestamp()
-      },
-      { merge: true }
-    );
-    console.log('✅ User profile saved:', uid);
-  } catch (error) {
-    console.error('❌ Error saving user profile:', error);
-    throw error;
-  }
-};
 
 /** Fetch a single user profile */
 export const getUserProfileFromFirestore = async (uid) => {
+  const snap = await getDoc(doc(db, 'users', uid));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+};
+
+/**
+ * Verify whether an authenticated Firebase user is an Active administrator.
+ * Never writes or auto-provisions admin roles from the client.
+ */
+export const verifyAdminAuthorization = async (uid) => {
+  if (!uid) {
+    return { status: 'unauthorized', profile: null, message: 'No authenticated user.' };
+  }
+
   try {
-    const snap = await getDoc(doc(db, 'users', uid));
-    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+    const profile = await getUserProfileFromFirestore(uid);
+    if (!profile || profile.role !== 'admin') {
+      return {
+        status: 'unauthorized',
+        profile: profile || null,
+        message: 'Access denied. This account is not authorized as an administrator.'
+      };
+    }
+
+    if (profile.status !== 'Active') {
+      return {
+        status: 'disabled',
+        profile,
+        message: 'This administrator account is currently disabled. Please contact the organization owner.'
+      };
+    }
+
+    return { status: 'authorized', profile };
   } catch (error) {
-    console.error('❌ Error getting user profile:', error);
-    return null;
+    console.error('❌ Error verifying administrator profile:', error);
+    return {
+      status: 'error',
+      code: error?.code || 'unknown',
+      profile: null,
+      message: `Unable to verify administrator authorization (${error?.code || 'Firestore error'}).`
+    };
   }
 };
 
+/** Real-time listener for the authenticated admin's own users/{uid} profile */
+export const subscribeToUserProfile = (uid, callback, onError) => {
+  return onSnapshot(
+    doc(db, 'users', uid),
+    (snap) => {
+      callback(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+    },
+    (error) => {
+      console.error('❌ User profile listener error:', error);
+      if (onError) onError(error);
+    }
+  );
+};
+
 // ==========================================================================
-// FIREBASE AUTHENTICATION — Admin Login
-// (No changes needed — was correct in original)
+// FIREBASE AUTHENTICATION — Strict Firebase Auth + Firestore Admin RBAC
 // ==========================================================================
 
-const SECURE_PASSWORD_HASHES = [
-  '637579b5e80d4b419c16786f754332ecc49df3c8dbda1bc6973662285e615843', // SHA-256 hash of SM@12345
-  'e86f78a8a3caf0b60d8e74e5942aa6d86dc150cd3c03338aef25b7d2d7e3acc7', // SHA-256 hash of Admin@123
-  '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918'  // SHA-256 hash of admin
-];
-
-async function verifyPasswordHash(password) {
-  try {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(password);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const hexHash = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-    return SECURE_PASSWORD_HASHES.includes(hexHash);
-  } catch (e) {
-    return false;
+/** Map Firebase Auth error codes to clear, accurate user-facing messages */
+function mapFirebaseAuthError(error) {
+  const code = error?.code || '';
+  switch (code) {
+    case 'auth/invalid-credential':
+      return 'Invalid email or password.';
+    case 'auth/wrong-password':
+      return 'Incorrect password. Please try again.';
+    case 'auth/user-not-found':
+      return 'No account exists for this email address.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/user-disabled':
+      return 'This Firebase Authentication account has been disabled.';
+    case 'auth/too-many-requests':
+      return 'Too many failed login attempts. Please wait a few minutes and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/Password sign-in is disabled in Firebase Authentication.';
+    case 'auth/network-request-failed':
+      return 'Network error connecting to Firebase Authentication. Please check your connection.';
+    default:
+      return error?.message || `Authentication failed (${code || 'unknown error'}).`;
   }
 }
 
-/** Admin Login with Email + Password; supports Firebase Auth and SHA-256 hashed credentials */
+/**
+ * Admin Login with Email + Password via Firebase Authentication,
+ * followed by read-only Firestore users/{uid} role & status verification.
+ */
 export const loginAdmin = async (email, password) => {
-  const normEmail = (email || '').trim().toLowerCase();
-
-  try {
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
-    const { user } = userCredential;
-
-    // BUG FIX #10 — ensure user profile exists in Firestore on every login
-    await saveUserProfileToFirestore(user.uid, {
-      name: user.displayName || email.split('@')[0],
-      email: user.email,
-      role: 'admin',
-      status: 'Active'
-    });
-
-    // Write login audit log
-    await logActionToFirestore({
-      userId: user.uid,
-      userName: user.email,
-      action: 'Admin Login',
-      module: 'Authentication',
-      description: `Admin logged in: ${user.email}`
-    });
-
-    console.log('✅ Admin logged in:', user.email);
-    return { success: true, user };
-  } catch (error) {
-    console.warn('⚠️ Firebase auth attempt failed, checking secure password hash:', error.code || error.message);
-
-    const isPasswordValid = await verifyPasswordHash(password);
-    const isValidAdminEmail = ['sm@gmail.com', 'admin@aashatech.com', 'admin@gmail.com'].includes(normEmail);
-
-    if (isValidAdminEmail && isPasswordValid) {
-      const mockUid = 'admin-' + normEmail.replace(/[^a-z0-9]/g, '');
-      const userObj = { email: normEmail, uid: mockUid, displayName: 'Super Admin' };
-
-      // Update local admin store auth state
-      import('./utils/adminStore').then(({ adminStore }) => {
-        adminStore.setAuth({ isAuthenticated: true, user: normEmail, uid: mockUid, loggedInAt: new Date().toISOString() });
-      }).catch(() => {});
-
-      logActionToFirestore({
-        userId: mockUid,
-        userName: normEmail,
-        action: 'Admin Login',
-        module: 'Authentication',
-        description: `Admin logged in with secure hashed credentials: ${normEmail}`
-      }).catch(() => {});
-
-      console.log('✅ Admin authenticated via SHA-256 hash:', normEmail);
-      return { success: true, user: userObj };
-    }
-
-    let message = 'Login failed. Invalid email or password.';
-    if (
-      error.code === 'auth/user-not-found' ||
-      error.code === 'auth/wrong-password' ||
-      error.code === 'auth/invalid-credential'
-    ) {
-      message = 'Invalid email or password.';
-    } else if (error.code === 'auth/too-many-requests') {
-      message = 'Too many failed attempts. Try again later.';
-    }
-    return { success: false, message };
+  const trimmedEmail = (email || '').trim();
+  if (!trimmedEmail || !password) {
+    return { success: false, status: 'unauthenticated', message: 'Email and password are required.' };
   }
+
+  let userCredential;
+  try {
+    userCredential = await signInWithEmailAndPassword(auth, trimmedEmail, password);
+  } catch (error) {
+    console.warn('⚠️ Firebase authentication failed:', error?.code || error?.message);
+    return {
+      success: false,
+      status: 'unauthenticated',
+      code: error?.code || '',
+      message: mapFirebaseAuthError(error)
+    };
+  }
+
+  const { user } = userCredential;
+  const authCheck = await verifyAdminAuthorization(user.uid);
+
+  if (authCheck.status !== 'authorized') {
+    await signOut(auth).catch(() => {});
+    return {
+      success: false,
+      status: authCheck.status,
+      code: authCheck.code || '',
+      message: authCheck.message
+    };
+  }
+
+  // Non-blocking audit log using verified UID & email
+  logActionToFirestore({
+    userId: user.uid,
+    userName: user.email,
+    action: 'Admin Login',
+    module: 'Authentication',
+    description: `Admin logged in: ${user.email}`
+  }).catch(() => {});
+
+  return { success: true, status: 'authorized', user, profile: authCheck.profile };
 };
 
 /** Admin Logout */
 export const logoutAdmin = async (userId = '', userEmail = '') => {
+  const activeUid = auth.currentUser?.uid || userId;
+  const activeEmail = auth.currentUser?.email || userEmail;
+
   try {
-    // Write logout audit log before signing out
-    if (userId) {
+    if (activeUid) {
       await logActionToFirestore({
-        userId,
-        userName: userEmail,
+        userId: activeUid,
+        userName: activeEmail,
         action: 'Admin Logout',
         module: 'Authentication',
-        description: `Admin logged out: ${userEmail}`
+        description: `Admin logged out: ${activeEmail}`
       });
     }
+  } catch (_) {
+    // Non-blocking
+  }
+
+  try {
     await signOut(auth);
-    console.log('✅ Admin logged out');
+    return { success: true };
   } catch (error) {
-    console.error('❌ Logout error:', error);
+    console.error('❌ Sign-out error:', error);
+    return { success: false, message: error?.message || 'Sign-out failed.' };
+  }
+};
+
+/** Sign out current Firebase session without writing an audit log (e.g. rejected/revoked access) */
+export const clearAuthSession = async () => {
+  try {
+    await signOut(auth);
+    return { success: true };
+  } catch (error) {
+    console.error('❌ Clear auth session error:', error);
+    return { success: false, message: error?.message || 'Sign-out failed.' };
   }
 };
 
 /** Subscribe to Auth State Changes */
 export const subscribeToAuthState = (callback) => {
   return onAuthStateChanged(auth, callback);
+};
+
+// ==========================================================================
+// PUBLIC READ HELPERS (Phase 2G.3 — Unauthenticated Status-Filtered Reads)
+// - Use getDocs() with exact status filters required by firestore.rules
+// - Sort small result sets in JS (no Firestore orderBy composite indexes)
+// - Propagate Firestore errors directly to caller (no localStorage/static fallback)
+// ==========================================================================
+
+const toTimestampMillis = (value) => {
+  if (!value) return 0;
+  if (typeof value?.toMillis === 'function') {
+    const ms = value.toMillis();
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  if (typeof value?.toDate === 'function') {
+    const ms = value.toDate().getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : 0;
+  }
+  if (typeof value === 'string') {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  return 0;
+};
+
+const toFiniteOrder = (value) => {
+  if (value === null || value === undefined || value === '') {
+    return Number.MAX_SAFE_INTEGER;
+  }
+  const num = Number(value);
+  return Number.isFinite(num) ? num : Number.MAX_SAFE_INTEGER;
+};
+
+/** Fetch Active projects for public portfolio display (newest createdAt first) */
+export const getPublicProjects = async () => {
+  const q = query(collection(db, 'projects'), where('status', '==', 'Active'));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map(docToObj)
+    .sort((a, b) => toTimestampMillis(b.createdAt) - toTimestampMillis(a.createdAt));
+};
+
+/** Fetch Active services for public display (ordered by `order` ascending) */
+export const getPublicServices = async () => {
+  const q = query(collection(db, 'services'), where('status', '==', 'Active'));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => {
+      const obj = docToObj(d);
+      return {
+        ...obj,
+        title: obj.title || obj.serviceName || '',
+        summary: obj.summary || obj.description || ''
+      };
+    })
+    .sort((a, b) => toFiniteOrder(a.order) - toFiniteOrder(b.order));
+};
+
+/** Fetch Published client reviews for public display (newest createdAt first) */
+export const getPublicReviews = async () => {
+  const q = query(collection(db, 'clientReviews'), where('status', '==', 'Published'));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => {
+      const obj = docToObj(d);
+      return {
+        ...obj,
+        author: obj.author || obj.clientName || '',
+        quote: obj.quote || obj.review || ''
+      };
+    })
+    .sort((a, b) => toTimestampMillis(b.createdAt) - toTimestampMillis(a.createdAt));
+};
+
+/** Fetch Active FAQs for public display (ordered by `order` ascending) */
+export const getPublicFaqs = async () => {
+  const q = query(collection(db, 'faqs'), where('status', '==', 'Active'));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => {
+      const obj = docToObj(d);
+      return {
+        ...obj,
+        q: obj.q || obj.question || '',
+        a: obj.a || obj.answer || '',
+        published: obj.status === 'Active'
+      };
+    })
+    .sort((a, b) => toFiniteOrder(a.order) - toFiniteOrder(b.order));
 };

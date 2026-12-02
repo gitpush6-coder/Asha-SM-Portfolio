@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import AashaLogo from './AashaLogo';
 import { MessageSquare, ArrowRight, Menu, X, Sun, Moon } from 'lucide-react';
 
-export default function Navbar({ onOpenContact, theme = 'dark', onToggleTheme }) {
+export default function Navbar({ onOpenContact, theme = 'dark', onToggleTheme, settings }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const waNumber = (settings?.whatsapp || settings?.phone || '+91 84849 53288').replace(/[^0-9]/g, '');
 
   const navLinks = [
     { label: 'Home', href: '#home', id: 'home' },
@@ -183,7 +184,7 @@ export default function Navbar({ onOpenContact, theme = 'dark', onToggleTheme })
           >
             {/* Button 1: WhatsApp (Solid Vibrant Green with soft glow) */}
             <a
-              href="https://wa.me/919999999999?text=Hello%20AASHA-SM%20Technologies,%20I%20would%20like%20to%20discuss%20a%20project."
+              href={`https://wa.me/${waNumber}?text=Hello%20AASHA-SM%20Technologies,%20I%20would%20like%20to%20discuss%20a%20project.`}
               target="_blank"
               rel="noopener noreferrer"
               style={{
@@ -347,7 +348,7 @@ export default function Navbar({ onOpenContact, theme = 'dark', onToggleTheme })
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '24px', paddingTop: '16px', borderTop: theme === 'light' ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)' }}>
             <a
-              href="https://wa.me/919999999999?text=Hello%20AASHA-SM%20Technologies,%20I%20would%20like%20to%20discuss%20a%20project."
+              href={`https://wa.me/${waNumber}?text=Hello%20AASHA-SM%20Technologies,%20I%20would%20like%20to%20discuss%20a%20project.`}
               target="_blank"
               rel="noopener noreferrer"
               style={{

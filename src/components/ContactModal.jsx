@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { X, CheckCircle2, MessageSquare, Phone, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
-import { adminStore } from '../utils/adminStore';
 import { addLeadToFirestore } from '../firebaseStore';
 
 export default function ContactModal({ isOpen, onClose, preselectedService = '', settings }) {
-  const waNumber = (settings?.whatsapp || settings?.phone || '8484953288').replace(/[^0-9]/g, '');
+  const waNumber = (settings?.whatsapp || settings?.phone || '+91 84849 53288').replace(/[^0-9]/g, '');
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
@@ -19,6 +18,8 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
   });
 
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [errors, setErrors] = useState({});
 
   if (!isOpen) return null;
@@ -42,19 +43,32 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
       return;
     }
     setErrors({});
-    // Save to localStorage (backup)
-    adminStore.saveLead(formData);
-    // Save to Firestore (primary)
+    setSubmitError('');
+    setSubmitting(true);
+
     try {
       await addLeadToFirestore({
-        ...formData,
-        id: 'lead-' + Date.now(),
-        date: new Date().toISOString()
+        name: formData.name,
+        phone: formData.phone,
+        email: formData.email,
+        company: formData.company,
+        service: formData.service,
+        projectType: formData.projectType,
+        budget: formData.budget,
+        contactMethod: formData.contactMethod,
+        message: formData.message
       });
+      setSubmitted(true);
     } catch (err) {
-      console.error('Firestore save failed, localStorage backup used:', err);
+      console.error('Firestore lead submission failed:', err);
+      setSubmitError(
+        err?.code === 'permission-denied'
+          ? 'Unable to submit inquiry due to database permissions. Please retry later or contact us directly.'
+          : `Unable to submit inquiry (${err?.message || 'network error'}). Please try again without losing your details.`
+      );
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitted(true);
   };
 
   return (
@@ -266,13 +280,20 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
               </div>
               {errors.consent && <span style={{ fontSize: '11px', color: '#EF4444' }}>{errors.consent}</span>}
 
+              {submitError && (
+                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.84rem' }}>
+                  {submitError}
+                </div>
+              )}
+
               {/* Submit Button */}
               <button
                 type="submit"
                 className="btn btn-lg btn-primary"
-                style={{ width: '100%', marginTop: '8px' }}
+                disabled={submitting}
+                style={{ width: '100%', marginTop: '8px', opacity: submitting ? 0.7 : 1 }}
               >
-                Submit Project Inquiry <ArrowRight size={18} />
+                {submitting ? 'Submitting Inquiry...' : <>Submit Project Inquiry <ArrowRight size={18} /></>}
               </button>
 
               <div style={{ textAlign: 'center', fontSize: '0.8rem', color: '#64748B' }}>

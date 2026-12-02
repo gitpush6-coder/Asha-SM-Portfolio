@@ -19,7 +19,13 @@ import ServiceDetailModal from './components/ServiceDetailModal';
 import CaseStudyModal from './components/CaseStudyModal';
 import AdminModal from './components/admin/AdminModal';
 import { adminStore } from './utils/adminStore';
-import { subscribeToSettings } from './firebaseStore';
+import {
+  subscribeToSettings,
+  getPublicProjects,
+  getPublicServices,
+  getPublicReviews,
+  getPublicFaqs
+} from './firebaseStore';
 
 export default function App() {
   const [contactModalOpen, setContactModalOpen] = useState(false);
@@ -29,22 +35,56 @@ export default function App() {
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [, setStoreVersion] = useState(0);
   const [firestoreSettings, setFirestoreSettings] = useState(null);
+  const [projects, setProjects] = useState(null);
+  const [services, setServices] = useState(null);
+  const [testimonials, setTestimonials] = useState(null);
+  const [faqs, setFaqs] = useState(null);
 
-  // Subscribe to live adminStore and Firestore settings updates
+  // Fetch public Firestore collections independently (retain static fallbacks if empty/error)
+  // and subscribe to live public company settings updates
   useEffect(() => {
+    let isMounted = true;
     const handleUpdate = () => setStoreVersion((v) => v + 1);
     window.addEventListener('aasha_store_update', handleUpdate);
-    const unsubSettings = subscribeToSettings((s) => setFirestoreSettings(s));
+    const unsubSettings = subscribeToSettings(
+      (s) => {
+        if (isMounted) setFirestoreSettings(s);
+      },
+      (err) => {
+        console.warn(
+          'Public company settings subscription error; retaining canonical fallback:',
+          err?.code || err?.message || 'Unknown error'
+        );
+      }
+    );
+
+    const loadPublicCollection = (fetcher, setter, label) => {
+      fetcher()
+        .then((data) => {
+          if (isMounted && Array.isArray(data) && data.length > 0) {
+            setter(data);
+          }
+        })
+        .catch((err) => {
+          console.warn(
+            `Public ${label} fetch failed; retaining static fallback:`,
+            err?.code || err?.message || 'Unknown error'
+          );
+        });
+    };
+
+    loadPublicCollection(getPublicProjects, setProjects, 'projects');
+    loadPublicCollection(getPublicServices, setServices, 'services');
+    loadPublicCollection(getPublicReviews, setTestimonials, 'reviews');
+    loadPublicCollection(getPublicFaqs, setFaqs, 'FAQs');
+
     return () => {
+      isMounted = false;
       window.removeEventListener('aasha_store_update', handleUpdate);
       try { unsubSettings(); } catch (_) {}
     };
   }, []);
 
-  const projects = adminStore.getProjects();
-  const services = adminStore.getServices();
-  const faqs = adminStore.getFaqs();
-  const testimonials = adminStore.getTestimonials();
   const settings = firestoreSettings || adminStore.getSettings();
 
   const [theme, setTheme] = useState(() => {
@@ -76,6 +116,27 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
+  // Synchronize document title and meta description with Firestore company settings
+  useEffect(() => {
+    const nextTitle =
+      settings?.seoTitle ||
+      'AASHA-SM TECHNOLOGIES — Enterprise Software, Web & Mobile Engineering';
+    if (document.title !== nextTitle) {
+      document.title = nextTitle;
+    }
+
+    const nextDesc =
+      settings?.seoDescription ||
+      'Partner with AASHA-SM TECHNOLOGIES for bespoke custom software, high-performance web applications, cross-platform mobile apps, and business automations.';
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement('meta');
+      metaDesc.setAttribute('name', 'description');
+      document.head.appendChild(metaDesc);
+    }
+    metaDesc.setAttribute('content', nextDesc);
+  }, [settings?.seoTitle, settings?.seoDescription]);
+
   const handleOpenContact = (serviceId = '') => {
     setSelectedServiceForContact(serviceId);
     setContactModalOpen(true);
@@ -93,6 +154,7 @@ export default function App() {
         onOpenContact={() => handleOpenContact('')}
         theme={theme}
         onToggleTheme={toggleTheme}
+        settings={settings}
       />
 
       {/* 02 — HERO SECTION */}
@@ -134,7 +196,7 @@ export default function App() {
       />
 
       {/* 13 — FINAL CTA */}
-      <FinalCta onOpenContact={() => handleOpenContact('')} />
+      <FinalCta onOpenContact={() => handleOpenContact('')} settings={settings} />
 
       {/* 14 — ENTERPRISE FOOTER (with Secret 5-Click Admin Trigger) */}
       <Footer

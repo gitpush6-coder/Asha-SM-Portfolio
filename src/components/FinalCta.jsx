@@ -1,7 +1,8 @@
 import React from 'react';
 import { ArrowRight, MessageSquare, Sparkles } from 'lucide-react';
 
-export default function FinalCta({ onOpenContact }) {
+export default function FinalCta({ onOpenContact, settings }) {
+  const waNumber = (settings?.whatsapp || settings?.phone || '+91 84849 53288').replace(/[^0-9]/g, '');
   return (
     <section id="contact" className="section" style={{ position: 'relative', overflow: 'hidden' }}>
       <div className="container">
@@ -71,7 +72,7 @@ export default function FinalCta({ onOpenContact }) {
 
               {/* Button 2: WhatsApp */}
               <a
-                href="https://wa.me/919999999999?text=Hello%20AASHA-SM%20Technologies,%20I%20have%20an%20idea%20and%20would%20like%20to%20discuss%20a%20project."
+                href={`https://wa.me/${waNumber}?text=Hello%20AASHA-SM%20Technologies,%20I%20have%20an%20idea%20and%20would%20like%20to%20discuss%20a%20project.`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-md btn-whatsapp"

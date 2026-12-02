@@ -6,6 +6,8 @@ import { saveReviewToFirestore, deleteReviewFromFirestore, logActionToFirestore 
 export default function TestimonialsView({ testimonials }) {
   const [editingTestimonial, setEditingTestimonial] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [formData, setFormData] = useState({
     quote: '',
     author: '',
@@ -25,6 +27,7 @@ export default function TestimonialsView({ testimonials }) {
       visible: true
     });
     setEditingTestimonial(null);
+    setActionError('');
     setIsCreating(true);
   };
 
@@ -38,10 +41,11 @@ export default function TestimonialsView({ testimonials }) {
       rating: t.rating || 5,
       visible: t.visible ?? true
     });
+    setActionError('');
     setIsCreating(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const reviewPayload = {
       id: editingTestimonial ? editingTestimonial.id : undefined,
@@ -49,38 +53,56 @@ export default function TestimonialsView({ testimonials }) {
       company: formData.company,
       rating: Number(formData.rating),
       review: formData.quote,
-      projectId: '',
-      status: 'Published',
+      service: formData.service,
+      projectId: editingTestimonial?.projectId,
+      status: editingTestimonial?.status,
       featured: formData.visible
     };
-    // Write to Firestore (primary) + localStorage (fallback)
-    saveReviewToFirestore(reviewPayload)
-      .then((id) => logActionToFirestore({
+
+    setSaving(true);
+    setActionError('');
+    try {
+      const savedId = await saveReviewToFirestore(reviewPayload);
+      logActionToFirestore({
         action: editingTestimonial ? 'Review Updated' : 'Review Added',
         module: 'Client Reviews',
-        recordId: id || reviewPayload.id || '',
+        recordId: savedId || reviewPayload.id || '',
         description: `${editingTestimonial ? 'Updated' : 'Added'} review by ${reviewPayload.clientName}`
-      }))
-      .catch(console.error);
-    adminStore.saveTestimonial({
-      id: editingTestimonial ? editingTestimonial.id : undefined,
-      quote: formData.quote,
-      author: formData.author,
-      company: formData.company,
-      service: formData.service,
-      rating: Number(formData.rating),
-      visible: formData.visible
-    });
-    setIsCreating(false);
-    setEditingTestimonial(null);
+      }).catch(() => {});
+      adminStore.saveTestimonial({
+        id: savedId || editingTestimonial?.id,
+        quote: formData.quote,
+        author: formData.author,
+        company: formData.company,
+        service: formData.service,
+        rating: Number(formData.rating),
+        visible: formData.visible
+      });
+      setIsCreating(false);
+      setEditingTestimonial(null);
+    } catch (err) {
+      console.error('Failed to save review in Firestore:', err);
+      setActionError(`Failed to save testimonial: ${err?.message || err}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm('Delete this client testimonial?')) {
-      deleteReviewFromFirestore(id)
-        .then(() => logActionToFirestore({ action: 'Review Deleted', module: 'Client Reviews', recordId: id, description: `Deleted review ${id}` }))
-        .catch(console.error);
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this client testimonial?')) return;
+    setActionError('');
+    try {
+      await deleteReviewFromFirestore(id);
+      logActionToFirestore({
+        action: 'Review Deleted',
+        module: 'Client Reviews',
+        recordId: id,
+        description: `Deleted review ${id}`
+      }).catch(() => {});
       adminStore.deleteTestimonial(id);
+    } catch (err) {
+      console.error('Failed to delete review in Firestore:', err);
+      setActionError(`Failed to delete testimonial: ${err?.message || err}`);
     }
   };
 
@@ -105,6 +127,12 @@ export default function TestimonialsView({ testimonials }) {
           <Plus size={16} /> Add Testimonial
         </button>
       </div>
+
+      {actionError && !isCreating && (
+        <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem' }}>
+          {actionError}
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
         {testimonials.map((t) => (
@@ -254,12 +282,18 @@ export default function TestimonialsView({ testimonials }) {
                 </div>
               </div>
 
+              {actionError && (
+                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem' }}>
+                  {actionError}
+                </div>
+              )}
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-                <button type="button" onClick={() => setIsCreating(false)} className="btn btn-sm btn-secondary">
+                <button type="button" onClick={() => setIsCreating(false)} disabled={saving} className="btn btn-sm btn-secondary">
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-sm btn-primary" style={{ padding: '8px 20px' }}>
-                  Save Testimonial
+                <button type="submit" disabled={saving} className="btn btn-sm btn-primary" style={{ padding: '8px 20px', opacity: saving ? 0.7 : 1 }}>
+                  {saving ? 'Saving...' : 'Save Testimonial'}
                 </button>
               </div>
             </form>

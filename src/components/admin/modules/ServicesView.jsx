@@ -5,6 +5,8 @@ import { saveServiceToFirestore, deleteServiceFromFirestore, logActionToFirestor
 
 export default function ServicesView({ services }) {
   const [editingService, setEditingService] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [formData, setFormData] = useState({
     title: '',
     ctaText: '',
@@ -16,6 +18,7 @@ export default function ServicesView({ services }) {
 
   const handleOpenEdit = (svc) => {
     setEditingService(svc);
+    setActionError('');
     setFormData({
       title: svc.title,
       ctaText: svc.ctaText || 'Discuss Service',
@@ -26,23 +29,25 @@ export default function ServicesView({ services }) {
     });
   };
 
-  const handleDeleteService = (svc) => {
-    if (window.confirm(`Are you sure you want to delete the service "${svc.title}"?`)) {
-      deleteServiceFromFirestore(svc.id)
-        .then(() => {
-          logActionToFirestore({
-            action: 'Service Deleted',
-            module: 'Services',
-            recordId: svc.id,
-            description: `Deleted service offering: ${svc.title}`
-          });
-        })
-        .catch(console.error);
+  const handleDeleteService = async (svc) => {
+    if (!window.confirm(`Are you sure you want to delete the service "${svc.title}"?`)) return;
+    setActionError('');
+    try {
+      await deleteServiceFromFirestore(svc.id);
+      logActionToFirestore({
+        action: 'Service Deleted',
+        module: 'Services',
+        recordId: svc.id,
+        description: `Deleted service offering: ${svc.title}`
+      }).catch(() => {});
       adminStore.deleteService(svc.id);
+    } catch (err) {
+      console.error('Failed to delete service in Firestore:', err);
+      setActionError(`Failed to delete service: ${err?.message || err}`);
     }
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!editingService) return;
 
@@ -51,9 +56,10 @@ export default function ServicesView({ services }) {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const updatedService = {
-      ...editingService,
+    const firestoreServicePayload = {
+      ...(editingService.id ? { id: editingService.id } : {}),
       title: formData.title,
+      serviceName: formData.title,
       ctaText: formData.ctaText,
       summary: formData.summary,
       deliverables: formData.deliverables,
@@ -61,20 +67,29 @@ export default function ServicesView({ services }) {
       capabilities
     };
 
-    // Write to Firestore (primary) + localStorage (fallback)
-    saveServiceToFirestore(updatedService)
-      .then((id) => {
-        logActionToFirestore({
-          action: 'Service Updated',
-          module: 'Services',
-          recordId: id || updatedService.id,
-          description: `Updated service: ${updatedService.title}`
-        });
-      })
-      .catch(console.error);
-    adminStore.updateService(updatedService);
+    const updatedService = {
+      ...editingService,
+      ...firestoreServicePayload
+    };
 
-    setEditingService(null);
+    setSaving(true);
+    setActionError('');
+    try {
+      const savedId = await saveServiceToFirestore(firestoreServicePayload);
+      logActionToFirestore({
+        action: 'Service Updated',
+        module: 'Services',
+        recordId: savedId || updatedService.id,
+        description: `Updated service: ${updatedService.title}`
+      }).catch(() => {});
+      adminStore.updateService(updatedService);
+      setEditingService(null);
+    } catch (err) {
+      console.error('Failed to save service in Firestore:', err);
+      setActionError(`Failed to save service: ${err?.message || err}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -88,6 +103,12 @@ export default function ServicesView({ services }) {
           Configure, edit, and delete engineering service offerings and detail specifications.
         </p>
       </div>
+
+      {actionError && !editingService && (
+        <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem' }}>
+          {actionError}
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
         {services.map((svc) => (
@@ -248,12 +269,18 @@ export default function ServicesView({ services }) {
                 />
               </div>
 
+              {actionError && (
+                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem' }}>
+                  {actionError}
+                </div>
+              )}
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-                <button type="button" onClick={() => setEditingService(null)} className="btn btn-sm btn-secondary">
+                <button type="button" onClick={() => setEditingService(null)} disabled={saving} className="btn btn-sm btn-secondary">
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-sm btn-primary" style={{ padding: '8px 20px' }}>
-                  Save Specification
+                <button type="submit" disabled={saving} className="btn btn-sm btn-primary" style={{ padding: '8px 20px', opacity: saving ? 0.7 : 1 }}>
+                  {saving ? 'Saving...' : 'Save Specification'}
                 </button>
               </div>
             </form>

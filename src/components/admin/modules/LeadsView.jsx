@@ -9,7 +9,6 @@ import {
   X,
   Edit3
 } from 'lucide-react';
-import { adminStore } from '../../../utils/adminStore';
 import { updateLeadInFirestore, deleteLeadFromFirestore, logActionToFirestore } from '../../../firebaseStore';
 
 export default function LeadsView({ leads }) {
@@ -23,6 +22,8 @@ export default function LeadsView({ leads }) {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [showSuccessCard, setShowSuccessCard] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   // Editable core fields
   const [editName, setEditName] = useState('');
@@ -63,9 +64,10 @@ export default function LeadsView({ leads }) {
     setEditMessage(lead.message || '');
     setIsEditMode(false);
     setSaveSuccess(false);
+    setActionError('');
   };
 
-  const handleUpdateLead = () => {
+  const handleUpdateLead = async () => {
     if (!selectedLead) return;
     const updates = {
       name: editName,
@@ -81,27 +83,51 @@ export default function LeadsView({ leads }) {
       followUpDate: editFollowUp,
       assignedTo: editAssignee
     };
-    // Write to Firestore (primary) + localStorage (fallback)
-    updateLeadInFirestore(selectedLead.id, updates)
-      .then(() => logActionToFirestore({ action: 'Lead Updated', module: 'Leads CRM', recordId: selectedLead.id, description: `Lead ${selectedLead.id} status: ${editStatus}` }))
-      .catch(console.error);
-    adminStore.updateLead(selectedLead.id, updates);
-    
-    setIsEditMode(false);
-    setShowSuccessCard(true);
-    setTimeout(() => {
-      setShowSuccessCard(false);
-      setSelectedLead(null);
-    }, 2500);
+
+    setSaving(true);
+    setActionError('');
+    try {
+      await updateLeadInFirestore(selectedLead.id, updates);
+      logActionToFirestore({
+        action: 'Lead Updated',
+        module: 'Leads CRM',
+        recordId: selectedLead.id,
+        description: `Lead ${selectedLead.id} status: ${editStatus}`
+      }).catch(() => {});
+
+      setIsEditMode(false);
+      setShowSuccessCard(true);
+      setTimeout(() => {
+        setShowSuccessCard(false);
+        setSelectedLead(null);
+      }, 2500);
+    } catch (err) {
+      console.error('Failed to update lead in Firestore:', err);
+      setActionError(`Failed to save lead changes: ${err?.message || err}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDeleteLead = (id) => {
-    if (window.confirm('Are you sure you want to delete this lead record?')) {
-      deleteLeadFromFirestore(id)
-        .then(() => logActionToFirestore({ action: 'Lead Deleted', module: 'Leads CRM', recordId: id, description: `Deleted lead record ${id}` }))
-        .catch(console.error);
-      adminStore.deleteLead(id);
+  const handleDeleteLead = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this lead record?')) return;
+
+    setSaving(true);
+    setActionError('');
+    try {
+      await deleteLeadFromFirestore(id);
+      logActionToFirestore({
+        action: 'Lead Deleted',
+        module: 'Leads CRM',
+        recordId: id,
+        description: `Deleted lead record ${id}`
+      }).catch(() => {});
       setSelectedLead(null);
+    } catch (err) {
+      console.error('Failed to delete lead in Firestore:', err);
+      setActionError(`Failed to delete lead: ${err?.message || err}`);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -461,11 +487,18 @@ export default function LeadsView({ leads }) {
               </div>
             </div>
 
+            {actionError && (
+              <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem', marginBottom: '14px' }}>
+                {actionError}
+              </div>
+            )}
+
             {/* Actions: Save & Delete */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
               <button
                 onClick={() => handleDeleteLead(selectedLead.id)}
-                style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                disabled={saving}
+                style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', opacity: saving ? 0.6 : 1 }}
               >
                 <Trash2 size={15} /> Delete Inquiry
               </button>
@@ -478,10 +511,11 @@ export default function LeadsView({ leads }) {
                 )}
                 <button
                   onClick={handleUpdateLead}
+                  disabled={saving}
                   className="btn btn-sm btn-primary"
-                  style={{ padding: '8px 18px', fontSize: '0.85rem' }}
+                  style={{ padding: '8px 18px', fontSize: '0.85rem', opacity: saving ? 0.7 : 1 }}
                 >
-                  Save Changes
+                  {saving ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </div>

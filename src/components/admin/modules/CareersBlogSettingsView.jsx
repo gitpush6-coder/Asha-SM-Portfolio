@@ -7,7 +7,6 @@ import {
   Plus,
   Trash2,
   CheckCircle,
-  RotateCcw,
   Sun,
   Moon,
   Edit3,
@@ -32,6 +31,8 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
   // Settings Form State
   const [settingsForm, setSettingsForm] = useState(settings || {});
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     if (settings) {
@@ -51,47 +52,91 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
   const [newBlogCategory, setNewBlogCategory] = useState('Engineering');
   const [newBlogSummary, setNewBlogSummary] = useState('');
 
-  const handleSaveSettings = (e) => {
+  const handleSaveSettings = async (e) => {
     e.preventDefault();
-    // Write to Firestore (primary) + localStorage (fallback)
-    saveCompanySettingsToFirestore(settingsForm)
-      .then(() => logActionToFirestore({ action: 'Settings Updated', module: 'Company Settings', description: 'Updated company profile and configuration.' }))
-      .catch(console.error);
-    adminStore.saveSettings(settingsForm);
-    setSettingsSaved(true);
-    setTimeout(() => setSettingsSaved(false), 2000);
+    setSaving(true);
+    setActionError('');
+    setSettingsSaved(false);
+    try {
+      await saveCompanySettingsToFirestore(settingsForm);
+      logActionToFirestore({
+        action: 'Settings Updated',
+        module: 'Company Settings',
+        description: 'Updated company profile and configuration.'
+      }).catch(() => {});
+      adminStore.saveSettings(settingsForm);
+      setSettingsSaved(true);
+      setTimeout(() => setSettingsSaved(false), 2000);
+    } catch (err) {
+      console.error('Failed to save settings in Firestore:', err);
+      setActionError(`Failed to save company settings: ${err?.message || err}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleAddCareer = (e) => {
+  const handleAddCareer = async (e) => {
     e.preventDefault();
     if (!newCareerTitle.trim()) return;
+    const existingJob = editingCareerId ? careers.find((j) => j.id === editingCareerId) : null;
     const careerPayload = {
       ...(editingCareerId ? { id: editingCareerId } : {}),
       jobTitle: newCareerTitle,
       department: newCareerDept,
       employmentType: newCareerType,
       experience: newCareerExp,
-      location: 'Pune / Remote',
-      description: 'Join the engineering team at AASHA-SM TECHNOLOGIES.',
-      requirements: [],
-      salaryRange: '',
-      status: 'Active',
-      deadline: ''
+      location: existingJob?.location || 'Pune / Remote',
+      description: existingJob?.description || 'Join the engineering team at AASHA-SM TECHNOLOGIES.',
+      requirements: existingJob?.requirements || [],
+      salaryRange: existingJob?.salaryRange || '',
+      status: existingJob?.status || 'Active',
+      deadline: existingJob?.deadline || ''
     };
-    // Write to Firestore (primary) + localStorage (fallback)
-    saveCareerToFirestore(careerPayload)
-      .then((id) => logActionToFirestore({ action: editingCareerId ? 'Career Updated' : 'Career Created', module: 'Careers', recordId: id || editingCareerId || '', description: `${editingCareerId ? 'Updated' : 'Posted'} position: ${newCareerTitle}` }))
-      .catch(console.error);
-    adminStore.saveCareer(careerPayload);
-    setNewCareerTitle('');
-    setNewCareerDept('Engineering');
-    setNewCareerType('Full-Time');
-    setNewCareerExp('1-3 Years');
-    setEditingCareerId(null);
+
+    setSaving(true);
+    setActionError('');
+    try {
+      const savedId = await saveCareerToFirestore(careerPayload);
+      logActionToFirestore({
+        action: editingCareerId ? 'Career Updated' : 'Career Created',
+        module: 'Careers',
+        recordId: savedId || editingCareerId || '',
+        description: `${editingCareerId ? 'Updated' : 'Posted'} position: ${newCareerTitle}`
+      }).catch(() => {});
+      adminStore.saveCareer({ ...careerPayload, id: savedId || editingCareerId });
+      setNewCareerTitle('');
+      setNewCareerDept('Engineering');
+      setNewCareerType('Full-Time');
+      setNewCareerExp('1-3 Years');
+      setEditingCareerId(null);
+    } catch (err) {
+      console.error('Failed to save career in Firestore:', err);
+      setActionError(`Failed to save career opening: ${err?.message || err}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteCareer = async (job) => {
+    setActionError('');
+    try {
+      await deleteCareerFromFirestore(job.id);
+      logActionToFirestore({
+        action: 'Career Deleted',
+        module: 'Careers',
+        recordId: job.id,
+        description: `Deleted position: ${job.title || job.jobTitle}`
+      }).catch(() => {});
+      adminStore.deleteCareer(job.id);
+    } catch (err) {
+      console.error('Failed to delete career in Firestore:', err);
+      setActionError(`Failed to delete career opening: ${err?.message || err}`);
+    }
   };
 
   const handleEditCareer = (job) => {
     setEditingCareerId(job.id);
+    setActionError('');
     setNewCareerTitle(job.title || job.jobTitle || '');
     setNewCareerDept(job.department || 'Engineering');
     setNewCareerType(job.type || job.employmentType || 'Full-Time');
@@ -106,9 +151,10 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
     setNewCareerType('Full-Time');
     setNewCareerExp('1-3 Years');
     setEditingCareerId(null);
+    setActionError('');
   };
 
-  const handleAddBlog = (e) => {
+  const handleAddBlog = async (e) => {
     e.preventDefault();
     if (!newBlogTitle.trim()) return;
     const blogPayload = {
@@ -118,17 +164,53 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
       author: 'Aasha Tech Architecture Team',
       status: 'Published'
     };
-    // Write to Firestore (primary) + localStorage (fallback)
-    saveBlogPostToFirestore(blogPayload)
-      .then((id) => logActionToFirestore({ action: 'Blog Published', module: 'Blog', recordId: id || '', description: `Published article: ${newBlogTitle}` }))
-      .catch(console.error);
-    adminStore.saveBlog({ title: newBlogTitle, category: newBlogCategory, summary: newBlogSummary, author: 'Aasha Tech Architecture Team' });
-    setNewBlogTitle('');
-    setNewBlogSummary('');
+
+    setSaving(true);
+    setActionError('');
+    try {
+      const savedId = await saveBlogPostToFirestore(blogPayload);
+      logActionToFirestore({
+        action: 'Blog Published',
+        module: 'Blog',
+        recordId: savedId || '',
+        description: `Published article: ${newBlogTitle}`
+      }).catch(() => {});
+      adminStore.saveBlog({ id: savedId, title: newBlogTitle, category: newBlogCategory, summary: newBlogSummary, author: 'Aasha Tech Architecture Team' });
+      setNewBlogTitle('');
+      setNewBlogSummary('');
+    } catch (err) {
+      console.error('Failed to publish blog in Firestore:', err);
+      setActionError(`Failed to publish article: ${err?.message || err}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteBlog = async (b) => {
+    setActionError('');
+    try {
+      await deleteBlogPostFromFirestore(b.id);
+      logActionToFirestore({
+        action: 'Blog Deleted',
+        module: 'Blog',
+        recordId: b.id,
+        description: `Deleted article: ${b.title}`
+      }).catch(() => {});
+      adminStore.deleteBlog(b.id);
+    } catch (err) {
+      console.error('Failed to delete blog in Firestore:', err);
+      setActionError(`Failed to delete article: ${err?.message || err}`);
+    }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+
+      {actionError && (
+        <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#EF4444', fontSize: '0.82rem' }}>
+          {actionError}
+        </div>
+      )}
 
       {/* TAB 1: CAREERS & INTERNSHIPS */}
       {activeTab === 'careers' && (
@@ -196,8 +278,8 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
                   <X size={14} />
                 </button>
               )}
-              <button type="submit" className="btn btn-sm btn-primary" style={{ height: '34px', fontSize: '0.8rem', padding: '0 14px' }}>
-                {editingCareerId ? <><Edit3 size={14} /> Update</> : <><Plus size={14} /> Add Opening</>}
+              <button type="submit" disabled={saving} className="btn btn-sm btn-primary" style={{ height: '34px', fontSize: '0.8rem', padding: '0 14px', opacity: saving ? 0.7 : 1 }}>
+                {saving ? 'Saving...' : (editingCareerId ? <><Edit3 size={14} /> Update</> : <><Plus size={14} /> Add Opening</>)}
               </button>
             </div>
           </form>
@@ -224,12 +306,7 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
                     <Edit3 size={16} />
                   </button>
                   <button
-                    onClick={() => {
-                      deleteCareerFromFirestore(job.id)
-                        .then(() => logActionToFirestore({ action: 'Career Deleted', module: 'Careers', recordId: job.id, description: `Deleted position: ${job.title || job.jobTitle}` }))
-                        .catch(console.error);
-                      adminStore.deleteCareer(job.id);
-                    }}
+                    onClick={() => handleDeleteCareer(job)}
                     style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '6px' }}
                     title="Delete Opening"
                   >
@@ -291,8 +368,8 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
               />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="submit" className="btn btn-sm btn-primary" style={{ fontSize: '0.8rem', padding: '6px 16px' }}>
-                <Plus size={14} /> Publish Article
+              <button type="submit" disabled={saving} className="btn btn-sm btn-primary" style={{ fontSize: '0.8rem', padding: '6px 16px', opacity: saving ? 0.7 : 1 }}>
+                {saving ? 'Publishing...' : <><Plus size={14} /> Publish Article</>}
               </button>
             </div>
           </form>
@@ -310,12 +387,7 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
                   <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0 }}>{b.summary}</p>
                 </div>
                 <button
-                  onClick={() => {
-                    deleteBlogPostFromFirestore(b.id)
-                      .then(() => logActionToFirestore({ action: 'Blog Deleted', module: 'Blog', recordId: b.id, description: `Deleted article: ${b.title}` }))
-                      .catch(console.error);
-                    adminStore.deleteBlog(b.id);
-                  }}
+                  onClick={() => handleDeleteBlog(b)}
                   style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '6px' }}
                 >
                   <Trash2 size={16} />
@@ -417,7 +489,7 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
                 <input
                   type="email"
                   required
-                  placeholder="SM@gmail.com"
+                  placeholder="contact@aashatech.com"
                   value={settingsForm.email || ''}
                   onChange={(e) => setSettingsForm({ ...settingsForm, email: e.target.value })}
                   style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
@@ -430,9 +502,20 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
               <input
                 type="text"
                 required
-                placeholder="Commercial IT Hub, Pune, Maharashtra, India 411045"
+                placeholder="Madhvendu Apartments, 14 Tapobhumi Society, Dattawadi, Pune, Maharashtra 411030"
                 value={settingsForm.address || ''}
                 onChange={(e) => setSettingsForm({ ...settingsForm, address: e.target.value })}
+                style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Working Hours</label>
+              <input
+                type="text"
+                placeholder="Mon – Sat: 10:00 AM – 06:30 PM IST"
+                value={settingsForm.workingHours ?? 'Mon – Sat: 10:00 AM – 06:30 PM IST'}
+                onChange={(e) => setSettingsForm({ ...settingsForm, workingHours: e.target.value })}
                 style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
               />
             </div>
@@ -441,36 +524,21 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
               <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Global SEO Meta Title</label>
               <input
                 type="text"
-                value={settingsForm.seoTitle}
+                value={settingsForm.seoTitle || ''}
                 onChange={(e) => setSettingsForm({ ...settingsForm, seoTitle: e.target.value })}
                 style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', marginTop: '6px' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm('Reset all website data and admin changes to factory defaults?')) {
-                    adminStore.resetToDefaults();
-                    alert('Store data reset to defaults. The page will reload.');
-                    window.location.reload();
-                  }
-                }}
-                className="btn btn-sm"
-                style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.25)', fontSize: '0.78rem' }}
-              >
-                <RotateCcw size={13} /> Reset Factory Defaults
-              </button>
-
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', marginTop: '6px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 {settingsSaved && (
                   <span style={{ fontSize: '0.8rem', color: '#10B981', display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <CheckCircle size={14} /> Settings Saved!
                   </span>
                 )}
-                <button type="submit" className="btn btn-sm btn-primary" style={{ padding: '8px 22px' }}>
-                  Save Global Settings
+                <button type="submit" disabled={saving} className="btn btn-sm btn-primary" style={{ padding: '8px 22px', opacity: saving ? 0.7 : 1 }}>
+                  {saving ? 'Saving...' : 'Save Global Settings'}
                 </button>
               </div>
             </div>
