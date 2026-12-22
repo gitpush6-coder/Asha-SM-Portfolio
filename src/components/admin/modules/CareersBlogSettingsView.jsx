@@ -225,7 +225,7 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
           </div>
 
           {/* Create/Edit Opening */}
-          <form onSubmit={handleAddCareer} className="card" style={{ padding: '16px', background: 'var(--bg-surface-elevated)', border: editingCareerId ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)', display: 'grid', gridTemplateColumns: '1.5fr 1fr 1fr 1fr auto', gap: '10px', alignItems: 'end' }}>
+          <form onSubmit={handleAddCareer} className="card admin-career-form" style={{ padding: '16px', background: 'var(--bg-surface-elevated)', border: editingCareerId ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)', display: 'grid', gridTemplateColumns: '1.5fr 1fr 1fr 1fr auto', gap: '10px', alignItems: 'end' }}>
             <div>
               <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px' }}>Position Title</label>
               <input
@@ -333,7 +333,7 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
 
           {/* Create Blog Form */}
           <form onSubmit={handleAddBlog} className="card" style={{ padding: '16px', background: 'var(--bg-surface-elevated)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px' }}>
+            <div className="admin-2col-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px' }}>
               <div>
                 <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px' }}>Article Title *</label>
                 <input
@@ -449,7 +449,7 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="admin-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Legal Entity Name</label>
                 <input
@@ -473,7 +473,7 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="admin-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Official WhatsApp Number</label>
                 <input
@@ -558,7 +558,7 @@ export default function CareersBlogSettingsView({ subTab = 'careers', careers, b
             </p>
           </div>
 
-          <div className="card" style={{ padding: '16px', background: 'var(--bg-surface-elevated)', maxHeight: '420px', overflowY: 'auto' }}>
+          <div className="card" style={{ padding: '16px', background: 'var(--bg-surface-elevated)', maxHeight: '420px', overflowY: 'auto', overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>

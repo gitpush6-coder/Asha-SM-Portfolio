@@ -12,6 +12,8 @@ export default function ServiceDetailModal({ service, isOpen, onClose, onStartPr
         {/* Close Button */}
         <button
           onClick={onClose}
+          className="modal-close-btn"
+          aria-label="Close service details"
           style={{
             position: 'absolute',
             top: '20px',
@@ -77,7 +79,7 @@ export default function ServiceDetailModal({ service, isOpen, onClose, onStartPr
               <Layers size={18} color="#F25A19" />
               What We Provide (Granular Capabilities)
             </h4>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '12px' }}>
               {service.capabilities.map((cap, idx) => (
                 <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--bg-surface-elevated)', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                   <CheckCircle size={16} color="#10B981" style={{ flexShrink: 0 }} />
@@ -109,7 +111,7 @@ export default function ServiceDetailModal({ service, isOpen, onClose, onStartPr
         )}
 
         {/* 4. Expected Deliverables & Use Cases */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '28px' }}>
+        <div className="modal-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '28px' }}>
           {service.deliverables && (
             <div style={{ background: 'var(--bg-surface-elevated)', padding: '18px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
               <h5 style={{ fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>

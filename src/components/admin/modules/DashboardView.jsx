@@ -48,7 +48,7 @@ export default function DashboardView({ leads, projects, services, auditLogs, on
       </div>
 
       {/* 2. Key Metrics Grid (4 Cards) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: '14px' }}>
         
         {/* Metric 1: Total Leads */}
         <div className="card" style={{ padding: '18px', background: 'var(--bg-surface-elevated)' }}>

@@ -420,15 +420,15 @@ export default function Navbar({ onOpenContact, theme = 'dark', onToggleTheme, s
       )}
 
       <style>{`
-        @media (max-width: 1040px) {
+        @media (max-width: 1180px) {
           .desktop-nav {
-            gap: 12px !important;
+            gap: 14px !important;
           }
           .desktop-nav a {
-            font-size: 0.78rem !important;
+            font-size: 0.80rem !important;
           }
         }
-        @media (max-width: 900px) {
+        @media (max-width: 1024px) {
           .desktop-nav,
           .desktop-actions {
             display: none !important;

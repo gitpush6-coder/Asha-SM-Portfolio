@@ -11,6 +11,8 @@ export default function CaseStudyModal({ project, isOpen, onClose, onStartProjec
         {/* Close Button */}
         <button
           onClick={onClose}
+          className="modal-close-btn"
+          aria-label="Close case study"
           style={{
             position: 'absolute',
             top: '20px',
@@ -32,7 +34,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, onStartProjec
 
         {/* Case Study Header */}
         <div style={{ borderBottom: '1px solid var(--border-subtle)', paddingBottom: '24px', marginBottom: '28px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px', paddingRight: '40px' }}>
             <span className="badge badge-brand">{project.badge}</span>
             <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Industry: {project.industry}</span>
           </div>
@@ -47,7 +49,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, onStartProjec
         </div>
 
         {/* 1. Problem & 2. Solution Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '28px' }}>
+        <div className="modal-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '28px' }}>
           <div style={{ background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '20px', borderRadius: '10px' }}>
             <div style={{ fontSize: '12px', color: '#EF4444', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, marginBottom: '8px' }}>
               The Business Challenge / Problem
@@ -72,7 +74,7 @@ export default function CaseStudyModal({ project, isOpen, onClose, onStartProjec
           <h4 style={{ fontSize: '1.15rem', color: 'var(--text-primary)', marginBottom: '14px' }}>
             Key Engineered Capabilities & Modules
           </h4>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '10px' }}>
             {(project.features || []).map((feat, idx) => (
               <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--bg-surface-elevated)', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                 <CheckCircle2 size={16} color="#F25A19" style={{ flexShrink: 0 }} />

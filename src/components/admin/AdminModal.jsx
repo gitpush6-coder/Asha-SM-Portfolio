@@ -16,7 +16,8 @@ import {
   LogOut,
   ArrowLeft,
   Home,
-  Loader
+  Loader,
+  X
 } from 'lucide-react';
 import AashaLogo from '../AashaLogo';
 import {
@@ -65,6 +66,7 @@ function AdminWorkspace({ adminUser, theme, onToggleTheme, onClose, onLogout, on
   const [loadedCollections, setLoadedCollections] = useState({});
 
   const [currentTab, setCurrentTab] = useState('dashboard');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Subscribe to admin Firestore collections ONLY while verified workspace is mounted
   useEffect(() => {
@@ -191,6 +193,7 @@ function AdminWorkspace({ adminUser, theme, onToggleTheme, onClose, onLogout, on
     <>
       {/* Top Full-Width Header Bar */}
       <header
+        className="admin-header"
         style={{
           height: '62px',
           borderBottom: '1px solid var(--border-subtle)',
@@ -203,24 +206,74 @@ function AdminWorkspace({ adminUser, theme, onToggleTheme, onClose, onLogout, on
           zIndex: 10
         }}
       >
-        {/* Left: Brand + Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <AashaLogo height={28} theme={theme} />
-          <div style={{ height: '20px', width: '1px', background: 'var(--border-subtle)' }} />
+        {/* Left: Mobile Nav Toggle + Brand + Badge */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary admin-mobile-nav-btn"
+            aria-label="Toggle admin navigation"
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+            style={{
+              padding: 0,
+              width: '40px',
+              height: '40px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              lineHeight: 0,
+              flexShrink: 0
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '20px',
+                height: '20px',
+                lineHeight: 0
+              }}
+            >
+              {mobileNavOpen ? (
+                <X size={18} strokeWidth={2} style={{ display: 'block' }} />
+              ) : (
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  aria-hidden="true"
+                  style={{ display: 'block' }}
+                >
+                  <line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  <line x1="3" y1="10" x2="17" y2="10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  <line x1="3" y1="15" x2="17" y2="15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              )}
+            </span>
+          </button>
+
+          <div className="admin-header-logo" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            <AashaLogo height={28} theme={theme} />
+          </div>
+          <div className="admin-header-divider" style={{ height: '20px', width: '1px', background: 'var(--border-subtle)' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
+            <span className="admin-header-title" style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
               Enterprise Admin Console
             </span>
-            <span className="badge badge-brand" style={{ fontSize: '9.5px', padding: '2px 8px' }}>
+            <span className="badge badge-brand admin-header-badge" style={{ fontSize: '9.5px', padding: '2px 8px' }}>
               Blueprint v1.0
             </span>
           </div>
         </div>
 
         {/* Right: Verified Admin Email + Logout + View Live Site */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="admin-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <div
+            className="admin-header-email"
             title={`Verified Admin UID: ${adminUser.uid}`}
             style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 12px', borderRadius: '20px', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.25)', fontSize: '0.8rem', color: '#10B981', fontWeight: 600 }}
           >
@@ -231,27 +284,38 @@ function AdminWorkspace({ adminUser, theme, onToggleTheme, onClose, onLogout, on
           <button
             onClick={onLogout}
             title="Logout"
-            className="btn btn-sm btn-secondary"
-            style={{ padding: '6px 14px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+            aria-label="Logout"
+            className="btn btn-sm btn-secondary admin-logout-btn"
+            style={{ padding: '6px 12px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <LogOut size={14} /> Logout
+            <LogOut size={14} /> <span className="admin-btn-label">Logout</span>
           </button>
 
           <button
             onClick={onClose}
-            className="btn btn-sm btn-primary"
-            style={{ padding: '7px 16px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 600 }}
+            title="View Live Website"
+            aria-label="View Live Website"
+            className="btn btn-sm btn-primary admin-live-btn"
+            style={{ padding: '7px 14px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 600 }}
           >
-            <Home size={14} /> View Live Website
+            <Home size={14} />
+            <span className="admin-btn-label-full">View Live Website</span>
+            <span className="admin-btn-label-short">Website</span>
           </button>
         </div>
       </header>
 
       {/* Full-Screen Workspace Body (Fixed Sidebar + Smooth Scroll Canvas) */}
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }} className="admin-workspace-container">
+        {/* Mobile Sidebar Backdrop */}
+        <div
+          className={`admin-sidebar-backdrop ${mobileNavOpen ? 'is-open' : ''}`}
+          onClick={() => setMobileNavOpen(false)}
+        />
+
         {/* Sidebar Navigation */}
         <aside
-          className="admin-sidebar"
+          className={`admin-sidebar ${mobileNavOpen ? 'is-open' : ''}`}
           style={{
             width: '260px',
             flexShrink: 0,
@@ -275,7 +339,10 @@ function AdminWorkspace({ adminUser, theme, onToggleTheme, onClose, onLogout, on
                 return (
                   <button
                     key={item.id}
-                    onClick={() => setCurrentTab(item.id)}
+                    onClick={() => {
+                      setCurrentTab(item.id);
+                      setMobileNavOpen(false);
+                    }}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -333,6 +400,7 @@ function AdminWorkspace({ adminUser, theme, onToggleTheme, onClose, onLogout, on
 
         {/* Main Content Area */}
         <main
+          className="admin-main"
           style={{
             flex: 1,
             padding: '28px 36px',
@@ -614,7 +682,7 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', background: 'radial-gradient(circle at 50% 30%, rgba(242, 90, 25, 0.08) 0%, var(--bg-canvas) 70%)' }}>
           <button
             onClick={onClose}
-            className="btn btn-sm btn-secondary"
+            className="btn btn-sm btn-secondary admin-gate-back-btn"
             style={{ position: 'absolute', top: '24px', left: '24px', display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 16px', fontSize: '0.85rem' }}
           >
             <ArrowLeft size={16} /> Return to Public Website
@@ -647,7 +715,7 @@ export default function AdminModal({ isOpen, onClose, theme = 'dark', onToggleTh
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', background: 'radial-gradient(circle at 50% 30%, rgba(242, 90, 25, 0.08) 0%, var(--bg-canvas) 70%)' }}>
           <button
             onClick={onClose}
-            className="btn btn-sm btn-secondary"
+            className="btn btn-sm btn-secondary admin-gate-back-btn"
             style={{ position: 'absolute', top: '24px', left: '24px', display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 16px', fontSize: '0.85rem' }}
           >
             <ArrowLeft size={16} /> Return to Public Website

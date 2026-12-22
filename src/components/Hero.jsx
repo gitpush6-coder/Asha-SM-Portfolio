@@ -76,15 +76,15 @@ export default function Hero({ onOpenContact }) {
         <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 0.85fr', gap: '36px', alignItems: 'center' }} className="hero-grid">
 
           {/* Left Column: Value Proposition & Conversion Cluster */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             {/* Live Status Pill */}
-            <div className="section-badge">
+            <div className="section-badge" style={{ maxWidth: '100%', flexWrap: 'wrap' }}>
               <span className="badge-dot" style={{ backgroundColor: '#10B981', animation: 'pulse 2s infinite' }} />
               <span>AASHA-SM TECHNOLOGIES • DIGITAL SOLUTIONS</span>
             </div>
 
             {/* Headline (H1) - Strict PDF alignment */}
-            <h1 style={{ marginBottom: '14px', lineHeight: 1.12, letterSpacing: '-0.025em', fontSize: 'clamp(2.1rem, 3.4vw + 0.8rem, 3.2rem)' }}>
+            <h1 style={{ marginBottom: '14px', lineHeight: 1.12, letterSpacing: '-0.025em', fontSize: 'clamp(1.75rem, 3.4vw + 0.7rem, 3.2rem)' }}>
               Building Scalable <span className="text-gradient-orange">Digital Solutions</span> & Custom Software For High-Growth Enterprises
             </h1>
 
@@ -132,7 +132,7 @@ export default function Hero({ onOpenContact }) {
           </div>
 
           {/* Right Column: Interactive Solutions Hub (Matching Reference Screenshot) */}
-          <div style={{ position: 'relative' }}>
+          <div style={{ position: 'relative', minWidth: 0 }}>
             <div
               style={{
                 borderRadius: '16px',
@@ -151,16 +151,18 @@ export default function Hero({ onOpenContact }) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  gap: '10px',
                   padding: '12px 18px',
                   borderBottom: '1px solid var(--border-subtle)',
                   background: 'rgba(255, 255, 255, 0.02)'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#EF4444' }} />
-                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#F59E0B' }} />
-                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10B981' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#EF4444', flexShrink: 0 }} />
+                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#F59E0B', flexShrink: 0 }} />
+                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10B981', flexShrink: 0 }} />
                   <span
+                    className="hero-terminal-title"
                     style={{
                       fontSize: '12px',
                       color: 'var(--text-muted)',
@@ -183,7 +185,8 @@ export default function Hero({ onOpenContact }) {
                     fontWeight: 700,
                     color: '#10B981',
                     fontFamily: 'var(--font-mono)',
-                    letterSpacing: '0.05em'
+                    letterSpacing: '0.05em',
+                    flexShrink: 0
                   }}
                 >
                   <Activity size={13} style={{ animation: 'pulse 1.8s infinite' }} />
@@ -404,7 +407,7 @@ export default function Hero({ onOpenContact }) {
       <style>{`
         @media (max-width: 960px) {
           .hero-grid {
-            grid-template-columns: 1fr !important;
+            grid-template-columns: minmax(0, 1fr) !important;
             gap: 28px !important;
           }
         }

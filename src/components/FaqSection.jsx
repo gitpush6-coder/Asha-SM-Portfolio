@@ -136,6 +136,7 @@ export default function FaqSection({ onOpenContact, faqs = null }) {
 
                 {isOpen && (
                   <div
+                    className="faq-answer-body"
                     style={{
                       padding: '0 24px 20px 64px',
                       borderTop: '1px solid var(--border-subtle)',

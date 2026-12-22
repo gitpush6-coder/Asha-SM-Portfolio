@@ -78,6 +78,8 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
         {/* Close Button */}
         <button
           onClick={onClose}
+          className="modal-close-btn"
+          aria-label="Close contact form"
           style={{
             position: 'absolute',
             top: '20px',
@@ -102,7 +104,7 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
             <div className="section-badge" style={{ marginBottom: '12px' }}>
               <span>Start a Project • Inquiries</span>
             </div>
-            <h2 style={{ fontSize: '1.6rem', marginBottom: '8px', color: 'var(--text-primary)' }}>
+            <h2 style={{ fontSize: '1.6rem', marginBottom: '8px', color: 'var(--text-primary)', paddingRight: '36px' }}>
               Let’s Architect Your Next Solution
             </h2>
             <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
@@ -113,7 +115,7 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               
               {/* Row 1: Name & Phone */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="modal-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
                   <label className="form-label">Full Name *</label>
                   <input
@@ -140,7 +142,7 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
               </div>
 
               {/* Row 2: Email & Company */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="modal-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
                   <label className="form-label">Business Email *</label>
                   <input
@@ -168,7 +170,7 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
               </div>
 
               {/* Row 3: Interested Service & Project Type */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="modal-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
                   <label className="form-label">Interested Service *</label>
                   <select
@@ -201,7 +203,7 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
               </div>
 
               {/* Row 4: Budget Range & Preferred Contact Method */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="modal-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
                   <label className="form-label">Budget Range (Optional)</label>
                   <select
@@ -217,7 +219,7 @@ export default function ContactModal({ isOpen, onClose, preselectedService = '',
 
                 <div className="form-group" style={{ margin: 0 }}>
                   <label className="form-label">Preferred Contact Method</label>
-                  <div style={{ display: 'flex', gap: '12px', marginTop: '6px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '6px' }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                       <input
                         type="radio"

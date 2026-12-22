@@ -40,7 +40,7 @@ export default function TestimonialsSection({ testimonials = null }) {
         </div>
 
         {/* Testimonials Grid - Compact & Clean */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '14px' }}>
           {list.map((t, idx) => (
             <div
               key={idx}

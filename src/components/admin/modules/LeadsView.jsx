@@ -339,7 +339,7 @@ export default function LeadsView({ leads }) {
                 <h4 style={{ fontSize: '0.88rem', color: 'var(--brand-primary)', marginBottom: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Edit3 size={14} /> Edit Client Information
                 </h4>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div className="admin-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <div>
                     <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Client Name</label>
                     <input type="text" value={editName} onChange={(e) => setEditName(e.target.value)}
@@ -391,7 +391,7 @@ export default function LeadsView({ leads }) {
             )}
 
             {/* Quick Action Buttons (Direct WhatsApp / Call / Email) */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '20px' }}>
+            <div className="admin-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '20px' }}>
               <button
                 onClick={() => {
                   const num = getCleanPhone(isEditMode ? editPhone : selectedLead.phone);
@@ -399,17 +399,17 @@ export default function LeadsView({ leads }) {
                   window.open(`https://wa.me/${num}?text=Hello%20${encodeURIComponent(name)},%20thank%20you%20for%20reaching%20out%20to%20AASHA-SM%20TECHNOLOGIES%20regarding%20your%20project.`, '_blank');
                 }}
                 className="btn btn-sm"
-                style={{ background: '#25D366', color: '#ffffff', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 600 }}
+                style={{ background: '#25D366', color: '#ffffff', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 600, whiteSpace: 'normal', wordBreak: 'break-word', textAlign: 'center' }}
               >
-                <MessageSquare size={15} /> Message on WhatsApp ({isEditMode ? editPhone : selectedLead.phone})
+                <MessageSquare size={15} style={{ flexShrink: 0 }} /> Message on WhatsApp ({isEditMode ? editPhone : selectedLead.phone})
               </button>
 
               <button
                 onClick={() => window.open(`mailto:${isEditMode ? editEmail : selectedLead.email}?subject=AASHA-SM%20Technologies%20Proposal`)}
                 className="btn btn-sm btn-secondary"
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', whiteSpace: 'normal', wordBreak: 'break-word', textAlign: 'center' }}
               >
-                <Mail size={15} /> Send Email ({isEditMode ? editEmail : selectedLead.email})
+                <Mail size={15} style={{ flexShrink: 0 }} /> Send Email ({isEditMode ? editEmail : selectedLead.email})
               </button>
             </div>
 
@@ -430,7 +430,7 @@ export default function LeadsView({ leads }) {
 
             {/* Follow-up & CRM Form */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="admin-2col-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'block', marginBottom: '5px' }}>
                     Pipeline Status
