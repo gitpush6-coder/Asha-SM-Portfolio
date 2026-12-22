@@ -78,9 +78,9 @@ export default function Hero({ onOpenContact }) {
           {/* Left Column: Value Proposition & Conversion Cluster */}
           <div style={{ minWidth: 0 }}>
             {/* Live Status Pill */}
-            <div className="section-badge" style={{ maxWidth: '100%', flexWrap: 'wrap' }}>
-              <span className="badge-dot" style={{ backgroundColor: '#10B981', animation: 'pulse 2s infinite' }} />
-              <span>AASHA-SM TECHNOLOGIES • DIGITAL SOLUTIONS</span>
+            <div className="section-badge" style={{ maxWidth: '100%' }}>
+              <span className="badge-dot" style={{ backgroundColor: '#10B981', animation: 'pulse 2s infinite', flexShrink: 0 }} />
+              <span style={{ minWidth: 0, lineHeight: 1.35 }}>AASHA-SM TECHNOLOGIES • DIGITAL SOLUTIONS</span>
             </div>
 
             {/* Headline (H1) - Strict PDF alignment */}
@@ -255,8 +255,8 @@ export default function Hero({ onOpenContact }) {
                   }}
                 >
                   {/* Card Header: Icon + Title/Subtitle + Metric Pill */}
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px 12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 210px', minWidth: 0 }}>
                       <div
                         style={{
                           width: '38px',
@@ -273,7 +273,7 @@ export default function Hero({ onOpenContact }) {
                       >
                         <activeTab.icon size={19} />
                       </div>
-                      <div>
+                      <div style={{ minWidth: 0 }}>
                         <h4
                           style={{
                             fontSize: '14.5px',
@@ -310,7 +310,8 @@ export default function Hero({ onOpenContact }) {
                         fontWeight: 600,
                         fontFamily: 'var(--font-mono)',
                         whiteSpace: 'nowrap',
-                        flexShrink: 0
+                        flexShrink: 0,
+                        maxWidth: '100%'
                       }}
                     >
                       {activeTab.metric}
