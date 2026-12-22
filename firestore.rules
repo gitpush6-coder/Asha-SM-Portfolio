@@ -116,18 +116,19 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------------
-    // 4. COMPANY SETTINGS (companySettings/general & companySettings/internal)
-    //    - general: public single-document get only; admin write (public fields only)
-    //    - internal: strictly admin-only read and write (maintenanceMode, etc.)
-    //    - list & delete denied on public path; delete denied on both
+    // 4. COMPANY SETTINGS
+    //    - general / nexvora_general: public single-document get only; admin write (public fields only)
+    //    - internal / nexvora_internal: strictly admin-only read and write (maintenanceMode, etc.)
+    //    - list & delete denied on public path; delete denied on all
     // ------------------------------------------------------------------------
     match /companySettings/{docId} {
-      allow get: if docId == 'general' || (docId == 'internal' && isAdmin());
+      allow get: if docId in ['general', 'nexvora_general']
+        || (docId in ['internal', 'nexvora_internal'] && isAdmin());
       allow list: if isAdmin();
 
       allow create: if isAdmin()
         && (
-          (docId == 'general'
+          (docId in ['general', 'nexvora_general']
             && request.resource.data.keys().hasOnly([
               'companyName', 'logo', 'tagline', 'phone', 'whatsapp', 'email',
               'website', 'address', 'workingHours', 'socialLinks',
@@ -135,7 +136,7 @@ service cloud.firestore {
             ])
             && request.resource.data.updatedAt == request.time)
           ||
-          (docId == 'internal'
+          (docId in ['internal', 'nexvora_internal']
             && request.resource.data.keys().hasOnly(['maintenanceMode', 'updatedAt'])
             && (!('maintenanceMode' in request.resource.data) || request.resource.data.maintenanceMode is bool)
             && request.resource.data.updatedAt == request.time)
@@ -143,7 +144,7 @@ service cloud.firestore {
 
       allow update: if isAdmin()
         && (
-          (docId == 'general'
+          (docId in ['general', 'nexvora_general']
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'companyName', 'logo', 'tagline', 'phone', 'whatsapp', 'email',
               'website', 'address', 'workingHours', 'socialLinks',
@@ -151,7 +152,7 @@ service cloud.firestore {
             ])
             && request.resource.data.updatedAt == request.time)
           ||
-          (docId == 'internal'
+          (docId in ['internal', 'nexvora_internal']
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'maintenanceMode', 'updatedAt'
             ])
